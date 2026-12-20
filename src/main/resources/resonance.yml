@@ -1,0 +1,6 @@
+# Keep disabled outside the local test server.
+local-pilot: false
+
+# Approved hostile dungeon entities use the rezonans_mob or rezonans_boss scoreboard tag.
+# Grant lainareforge.rezonans.walka through the progression integration.
+approved-worlds: []

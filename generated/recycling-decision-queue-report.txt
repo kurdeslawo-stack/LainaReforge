@@ -1,0 +1,32 @@
+Recycling Decision Queue Report
+================================
+
+Logical items: 1590
+Identity material+CMD: 1757
+MAPPED logical items: 691
+UNMAPPED logical items: 899
+Mapped identities: 858
+Unmapped identities: 899
+
+Priority distribution
+---------------------
+- HIGH: 176
+- MEDIUM: 420
+- LOW: 994
+
+System proposal distribution
+----------------------------
+- YES: 0
+- NO: 68
+- UNKNOWN: 1522
+
+Decision status distribution
+----------------------------
+- PENDING: 1590
+- APPROVED: 0
+- REJECTED: 0
+
+Validation
+----------
+- errors: 0
+- duplicate identity assignments: 0

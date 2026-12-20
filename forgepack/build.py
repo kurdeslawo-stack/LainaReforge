@@ -1,0 +1,210 @@
+"""Build the 26.3 overlay from the locally installed vanilla item pipeline."""
+from pathlib import Path
+import eclipse,egida,debt
+import math,json,zipfile,sys,struct,zlib,os
+root=Path(__file__).resolve().parent
+client=Path(os.environ['APPDATA'])/'.minecraft/versions/26.3/26.3.jar'
+dest=root.parent/'target/rezonans'
+dest.mkdir(exist_ok=True,parents=True)
+files={}
+ns='laina_rezonans'
+def put(path,value):
+    files[path]=value if isinstance(value,bytes) else (value if isinstance(value,str) else json.dumps(value,ensure_ascii=False,separators=(',',':'))).encode()
+put('pack.mcmeta',dict(pack=dict(description='Rezonans   •   Odlewnia Ciszy   /   26.3',min_format=[97,1],max_format=[97,1])))
+def patch():
+    path='assets/minecraft/shaders/core/item.'
+    with zipfile.ZipFile(client) as z:
+        vert=z.read(path+'vsh').decode()
+        frag=z.read(path+'fsh').decode()
+        assert json.loads(z.read('version.json'))['pack_version']['resource_major']==97
+    def sub(s,a,b):
+        assert s.count(a)==1,a
+        return s.replace(a,b)
+    # Use a signed opaque constant tint for these faces only, before lighting.
+    vert=sub(vert,'void main() {','''layout(location = 7) out vec4 resData;
+void main() {
+    ivec3 token = ivec3(round(Color.rgb*255.0));
+    int kind = token.r == 251 && token.g == 239 && token.b >= 241 && token.b <= 249 ? token.b-240 : 0;
+    resData = vec4(Position, float(kind));''')
+    frag=sub(frag,'#ifdef GLINT\n#include <minecraft:globals.glsl>\n#endif','#include <minecraft:globals.glsl>\nlayout(location = 7) in vec4 resData;')
+    frag=sub(frag,'vec4 calculateFinalColor(vec4 color) {',(root/'resonance.glsl').read_text()+'\nvec4 calculateFinalColor(vec4 color, vec3 albedo) {')
+    frag=sub(frag,'color *= lightMapColor;','''color *= lightMapColor;
+    if (resData.w > 0.5) {
+        color.rgb = resonanceSurface(color.rgb,albedo,resData.w,resData.xyz,GameTime*1200.0);
+    }''')
+    frag=sub(frag,'color *= vertexColor * ColorModulator;', 'vec3 pigment = color.rgb;\n    color *= vertexColor * ColorModulator;')
+    frag=sub(frag,'calculateFinalColor(color);','calculateFinalColor(color, pigment);')
+    put(path+'vsh',vert);put(path+'fsh',frag)
+patch()
+palette=['121127','251d44','3d3261','675897','9486cd','af6832','f2af4b','ffe9a4','3819b4','6152ff','068eb7','18e7fa','b6fffb','f8ffff','fc4b29','ff9c43']
+def png(palette=palette):
+    def chunk(t,x):return struct.pack('>I',len(x))+t+x+struct.pack('>I',zlib.crc32(t+x))
+    raw=bytearray()
+    for f in range(16):
+        for y in range(16):
+            raw.append(0)
+            for x in range(16):
+                col=bytes.fromhex(palette[x])
+                pulse=0.89+0.11*math.sin(math.tau*(f/16-y/16)) if 8<=x<=12 else 1
+                raw.extend(int(k*pulse) for k in col)
+                raw.append(255)
+    return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',16,256,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw,9))+chunk(b'IEND',b'')
+put('assets/'+ns+'/textures/item/forge.png',png())
+put('assets/'+ns+'/textures/item/forge.png.mcmeta',{'animation':{'frametime':2,'interpolate':True}})
+for school,colors in [('sun',eclipse.sun),('storm',eclipse.storm)]:
+    put(f'assets/{ns}/textures/item/{school}.png',png(colors))
+    put(f'assets/{ns}/textures/item/{school}.png.mcmeta',{'animation':{'frametime':1,'interpolate':True}})
+eclipse.install(put,ns)
+models={}
+def block(x,y,w,h,d,m,z=0,rot=0):
+    a=x+8;b=y+8;u=m
+    face={'texture':'#forge','uv':[u+.18,.25,u+.82,15.75],'tintindex':0}
+    el={'from':[a-w/2,b-h/2,8+z-d/2],'to':[a+w/2,b+h/2,8+z+d/2],
+        'faces':{k:face for k in ('north','south','east','west','up','down')}}
+    if rot:el['rotation']={'origin':[a,b,8+z],'axis':'z','angle':rot}
+    els.append(el)
+def gem(x,y,r,z=0):
+    block(x,y,r,r,.85,0,z,45)
+    block(x,y,r*.79,r*.79,1,6,z,45)
+    block(x,y,r*.57,r*.57,1.14,9,z,45)
+    block(x,y,r*.34,r*.34,1.28,12,z,45)
+def grip(low,high):
+    block(0,(high+low)/2,1.3,high-low,1.34,0)
+    for i in range(low,high):
+        block(0,i+.36,1.43,.42,1.45,3 if i%2 else 2,0,-22.5)
+    for i in (low,high):block(0,i,1.85,.56,1.7,6)
+    gem(0,low-1.05,1.65)
+def staff():
+    grip(-11,4)
+    block(0,-3,.32,13.8,1.55,10)
+    for i in range(5):
+        block(0,-8+i*2.6,1.65,.27,1.68,6,0,22.5)
+    for s in (-1,1):
+        block(1.33*s,4.6,1.3,4.8,1.2,1,0,-45*s)
+        block(1.33*s,4.6,.53,4.8,1.4,6,0,-45*s)
+        block(4.5*s,8.4,1.25,5.6,1.1,1,0,-22.5*s)
+        block(4.5*s,8.4,.48,5.6,1.3,6,0,-22.5*s)
+        block(5.62*s,11.45,.42,2.5,.65,11,0,-22.5*s)
+        gem(6.7*s,9.3,1.16)
+        gem(2.4*s,13.6,.92)
+        block(.74*s,-2,.25,7,.6,9,0,0)
+    for i in range(16):
+        t=i*math.tau/16
+        block(3.55*math.cos(t),9.2+3.55*math.sin(t),1.49,.38,.55,7 if i%4==0 else 9,0,i*22.5%90-45)
+    for i in range(8):
+        t=i*math.pi/4
+        block(2.58*math.cos(t),9.2+2.58*math.sin(t),.48,.48,.68,11,0,45)
+    gem(0,4.6,2.25);gem(0,14.66,1.6)
+    for width,depth,ink in [(3.1,1,6),(2.8,1.32,11),(2.35,1.55,0),(1.4,1.8,9),(.78,2,12)]:
+        block(0,9.2,width,width,depth,ink,0,45)
+def export(name,stage,kind):
+    transforms={}
+    for hand,sign in [('right',1),('left',-1)]:
+        for view,k,ang,dy in [('first',.59,-19,2.3),('third',.81,10,5.6)]:
+            if kind=='bow':
+                a=[-77,0,0];dy=2.14;k=.47 if view=="first" else .73
+            else:a=[0,-90*sign,ang*sign]
+            if view=='first' and kind in ('sword','staff'):
+                k=.465 if kind=='sword' else .43
+                a[2]=-11*sign
+            transforms[view+'person_'+hand+'hand']=dict(rotation=a,translation=[-1.1*sign if view=="first" and kind in ("bow","sword","staff") else .5,dy,0],scale=[k]*3)
+    transforms['gui']=dict(rotation=[0,12,-35 if kind!='bow' else -24],scale=[.665 if kind!='bow' else .74]*3,translation=[-.6,-.75,0])
+    if kind=='armor':transforms['gui']=dict(rotation=[8,-16,0],scale=[.78]*3)
+    transforms['ground']=dict(scale=[.36]*3,translation=[0,3,0])
+    transforms['fixed']=dict(scale=[.58]*3,rotation=[0,180,0])
+    model={'textures':{'forge':ns+':item/forge','particle':ns+':item/forge'},'elements':els,'display':transforms,'gui_light':'front'}
+    if kind=='debt':
+        model['textures'].update(forge=ns+':item/debt',particle=ns+':item/debt',orbit=ns+':item/debt_orbit')
+        transforms['gui']=dict(rotation=[0,5,0],scale=[.94]*3)
+        for hand,sign in [('right',1),('left',-1)]:
+            transforms['firstperson_'+hand+'hand']=dict(rotation=[0,-14*sign,0],scale=[.4]*3,translation=[0,1.3,0])
+            transforms['thirdperson_'+hand+'hand']=dict(rotation=[0,0,0],scale=[.53]*3,translation=[0,3,0])
+    if kind in ('sword','bow'):
+        texture='sun' if kind=='sword' else 'storm'
+        model['textures']={'forge':ns+':item/'+texture,'particle':ns+':item/'+texture}
+        stage+=3 if kind=='sword' else 6
+    models[name]=model
+    put('assets/'+ns+'/models/item/'+name+'.json',model)
+    put('assets/'+ns+'/items/'+name+'.json',{'hand_animation_on_swap':False,'model':{'type':'minecraft:model','model':ns+':item/'+name,'tints':[{'type':'minecraft:constant','value':0xfbeff1+stage-0x1000000}]}})
+for stage,name in enumerate(['ostrze_rezonansu','ostrze_rezonansu_naladowane','przelamanie']):
+    els=[];eclipse.sword(block,gem,grip,stage);export(name,stage,'sword')
+els=[];staff();export('kostur',1,'staff')
+for state in range(2):
+    els=[];eclipse.bow(block,gem,grip,state);export('kotwica' if state else 'kusza',state,'bow')
+def workshop(name):
+    if name=='nozyce':
+        for s in (-1,1):
+            gem(2.6*s,-4.9,3.8)
+            block(s*1.52,-2.16,1.56,6.6,1.35,5,s*.16,s*45)
+            block(s*1.65,4.2,1.8,9.85,1.2,2,s*.26,-s*22.5)
+            block(s*1.43,4.3,.77,10.66,1.38,11,s*.26,-s*22.5)
+            block(s*3.59,9.08,.54,2.1,1.3,12,s*.26,-s*22.5)
+        for z in (-1,1):gem(0,.35,2.33,z)
+        return
+    grip(-9,6)
+    block(0,0,.39,10,1.46,10)
+    if name=='kilof':
+        for sign in (-1,1):
+            for i in range(6):
+                x=sign*(1.1+1.32*i);y=6.9-.164*i*i
+                block(x,y,1.85,3.36-.33*i,1.62,1)
+                block(x,y+.21,1.77,2.26-.2*i,1.68,6 if i==0 else 3)
+                block(x,y+.62,1.55,.65,1.73,11)
+            block(8.13*sign,1.89,.67,2.94,1.15,12,0,-sign*22.5)
+    elif name=='siekiera':
+        for i in range(5):
+            block(-1.13-1.17*i,5.6,1.48,3.59+1.28*i,1.85,2)
+            block(-1.13-1.17*i,5.6,1.53,2.58+1.28*i,1.96,9 if i==4 else 3)
+            block(-1.13-1.17*i,5.6,1.55,1.32+.54*i,2.04,6 if i<4 else 11)
+        block(-6.54,5.6,.64,9.46,1.61,12)
+        block(2.1,6,3.96,2.65,1.78,5);block(4.4,6,.83,3.18,1.94,7)
+    elif name=='lopata':
+        for y,w in [(5,4.9),(6.75,6.6),(8.5,6.6),(10.25,5.2),(12,3.75),(13.75,1.56)]:
+            block(0,y,w,1.75,1.9,11);block(0,y,w*.76,1.75,2,2)
+            block(0,y,w*.35,1.75,2.13,4)
+        block(0,9,.52,8.8,2.25,7)
+    elif name=='motyka':
+        for i in range(7):
+            x=-.94-1.15*i;y=6.8-.13*i*i
+            block(x,y,1.48,2.92-.24*i,1.7,2)
+            block(x,y-.33,1.46,1.1,1.79,11)
+        gem(2.15,6.5,1.95)
+    elif name=='wedka':
+        block(0,9.9,.82,8.1,.98,5);block(0,10,.39,8.56,1.04,11)
+        block(2.48,12.88,.18,5.94,.26,7,0,45)
+        block(4.54,6.4,.15,9,.3,11)
+        gem(4.54,1.51,1.84)
+        gem(1.37,-2.21,2.59)
+    for z in (-1.24,1.24):gem(0,6,2.67,z)
+for tool in ('kilof','siekiera','lopata','motyka','nozyce','wedka'):
+    els=[];workshop(tool);export(tool,0,'tool')
+egida.install(put,ns)
+ivory=palette.copy()
+ivory[4]='cb69ff';ivory[8]='5811ba';ivory[9]='b145ff'
+put(f'assets/{ns}/textures/item/debt.png',png(ivory))
+put(f'assets/{ns}/textures/item/debt.png.mcmeta',{'animation':{'frametime':1,'interpolate':True}})
+put(f'assets/{ns}/textures/item/debt_orbit.png',debt.orbit())
+put(f'assets/{ns}/textures/item/debt_orbit.png.mcmeta',{'animation':{'frametime':1}})
+els=[];debt.sculpt(block,gem)
+els.append({'from':[0,0,7.99],'to':[16,16,8.01],'faces':{f:{'texture':'#orbit','uv':[0,0,16,16]} for f in ('north','south')}})
+export('dlug_smierci',1,'debt')
+for sprite in ('debt_clock','debt_hand'):
+    els=[];debt.dial(block,gem,sprite=='debt_hand');export(sprite,1,'armor')
+for piece in ('helm','pancerz','nogi','buty','wings'):
+    els=[];egida.sculpt(piece,block,gem);export('egida_'+piece,1,'armor')
+for model in models.values():
+    for el in model['elements']:
+        assert all(-16<=a<b<=32 for a,b in zip(el['from'],el['to']))
+if __name__=='__main__':
+    with zipfile.ZipFile(dest/'Rezonans-26.3.zip','w',zipfile.ZIP_DEFLATED) as z:
+        for k,v in files.items():z.writestr(k,v)
+    if len(sys.argv)>1:
+        with zipfile.ZipFile(sys.argv[1]) as base, zipfile.ZipFile(dest/'Laina-Pluginy-26.3.zip','w',zipfile.ZIP_DEFLATED) as z:
+            for k in base.namelist():
+                if k not in files or k=='pack.mcmeta':z.writestr(k,base.read(k))
+                elif not k.startswith('assets/laina_rezonans/'):
+                    assert k.endswith(('item.fsh','item.vsh')) and b'resData' in base.read(k),k
+            for k,v in files.items():
+                if k!='pack.mcmeta':z.writestr(k,v)
+    print({k:len(v['elements']) for k,v in models.items()})
+

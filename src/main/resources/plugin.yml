@@ -1,0 +1,30 @@
+name: LainaReforge
+version: 0.1.0-rc2
+main: pl.laina.reforge.LainaReforgePlugin
+api-version: '26.2'
+author: LainaReforge
+description: System recyclingu i reforgingu customowych przedmiotow dla Laina.pl
+
+commands:
+  reforge:
+    description: Glowna komenda LainaReforge
+    usage: /reforge
+    aliases: [recykling, recycler]
+    permission: lainareforge.use
+
+  rezonans:
+    description: Otwiera Kuznie i lokalne proby broni oraz Egidy
+    usage: /rezonans
+    permission: lainareforge.admin
+
+permissions:
+  lainareforge.use:
+    description: Pozwala korzystac z systemu reforgingu
+    default: true
+  lainareforge.admin:
+    description: Dostep do komend administracyjnych LainaReforge
+    default: op
+
+  lainareforge.rezonans.walka:
+    description: Dostep do Rezonansu po spelnieniu wymagan dungeonu
+    default: false
