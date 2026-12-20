@@ -21,4 +21,8 @@ jobs:
           cache: maven
 
       - name: Build
-        run: mvn -B clean package
+        shell: powershell
+        run: |
+          $env:PSModulePath = "$env:WINDIR\System32\WindowsPowerShell\v1.0\Modules;$env:PSModulePath"
+          Get-Command Get-FileHash -ErrorAction Stop
+          mvn -B clean package
