@@ -5,6 +5,20 @@ Plugin do recyklingu przedmiotów na Lainie. Gracz oddaje zatwierdzone przedmiot
 **Wersja do testów • Paper 26.3 • Java 25**  
 [Pobierz pakiet testowy ZIP](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.2/LainaReforge-26.3.zip) · [Mechaniki i sterowanie](forgepack/README.md) · [Panel wycen](INSTRUKCJA.md)
 
+## Walka w Minecrafcie
+
+[![Nagranie z Minecrafta 26.3. Trzy ciosy mieczem, strzały z kuszy, wir kostura i trzy ataki specjalne](docs/walka.webp)](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.2/Rezonans-26.3.mp4)
+
+[**Pobierz film w MP4**](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.2/Rezonans-26.3.mp4) · 34 s · 720p · polskie podpisy · bez dźwięku
+
+| Od | Broń | Co zobaczysz |
+| --- | --- | --- |
+| 0:00 | Pożeracz Słońc | Trzeci cios, fala ognia i **Śmierć Słońca** od 0:07 |
+| 0:10 | Serce Burzy | Trzy strzały, wyładowania i **Gniew Niebios** od 0:17 |
+| 0:24 | Berło Osobliwości | Impuls, wir i **Koniec Rzeczywistości** od 0:29 |
+
+Nagranie pochodzi z klienta Minecraft Java 26.3 połączonego z lokalnym serwerem Paper. Bot treningowy walczy z grupą pustynnych zombie. Na potrzeby pokazu skrypt uzupełnia energię przed każdym atakiem specjalnym. Podczas gry ładujesz ją trafieniami.
+
 ## Arsenał Rezonansu
 
 ![Pożeracz Słońc zmienia fazę, Serce Burzy napina cięciwę, wokół Berła Osobliwości krążą dusze](docs/rezonans.gif)
