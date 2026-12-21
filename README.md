@@ -5,6 +5,8 @@ Plugin do recyklingu przedmiotów na Lainie. Gracz oddaje zatwierdzone przedmiot
 **Wersja do testów • Paper 26.3 • Java 25**  
 [Pobierz pakiet testowy ZIP](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.2/LainaReforge-26.3.zip) · [Mechaniki i sterowanie](forgepack/README.md) · [Panel wycen](INSTRUKCJA.md)
 
+[Pokaz broni](#walka-w-minecrafcie) · [Pokaz zbroi i totemu](#egida-i-dług-śmierci)
+
 ## Walka w Minecrafcie
 
 [![Nagranie z Minecrafta 26.3. Trzy ciosy mieczem, strzały z kuszy, wir kostura i trzy ataki specjalne](docs/walka.webp)](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.2/Rezonans-26.3.mp4)
@@ -18,6 +20,23 @@ Plugin do recyklingu przedmiotów na Lainie. Gracz oddaje zatwierdzone przedmiot
 | 0:24 | Berło Osobliwości | Impuls, wir i **Koniec Rzeczywistości** od 0:29 |
 
 Nagranie pochodzi z klienta Minecraft Java 26.3 połączonego z lokalnym serwerem Paper. Bot treningowy walczy z grupą pustynnych zombie. Na potrzeby pokazu skrypt uzupełnia energię przed każdym atakiem specjalnym. Podczas gry ładujesz ją trafieniami.
+
+## Egida i Dług Śmierci
+
+[![Minecraft Java 26.3. Mob przełamuje osłonę Egidy, aktywuje totem i ginie w kontrataku gracza](docs/egida-totem.webp)](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.2/Egida-i-Totem-26.3.mp4)
+
+[**Pobierz pokaz zbroi i totemu w MP4**](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.2/Egida-i-Totem-26.3.mp4) · 27 s · polskie podpisy · bez dźwięku
+
+| Od | Co obserwować |
+| --- | --- |
+| 0:00 | Skrzydła rozbłyskują przy trafieniu. Pełny zestaw daje 10 HP osłony, która pochłania 60% obrażeń pozostałych po redukcji pancerza. |
+| 0:07 | Osłona pęka i uderza napastnika. Podczas odnowienia kolejne ciosy zabierają zdrowie. |
+| 0:11 | Śmiertelny cios zużywa totem. Gracz ma jedno serce i 10 sekund na zabicie potwora lub zadanie bossom łącznie 100 obrażeń. |
+| 0:18 | Zabicie moba przywraca pełne zdrowie. Kolejny przeciwnik trafia podczas pięciu sekund ochrony PvE i ponownie po jej wygaśnięciu. |
+
+**Błąd wskazania przy 0:20.** Pasek Egidy pokazuje −0,76 HP, chociaż ochrona totemu zatrzymuje cios. W logu serwera zdrowie pozostaje na poziomie 20 HP. Dopiero po wygaśnięciu ochrony spada do 16,4 HP.
+
+Na lokalnym serwerze Paper skrypt steruje momentem i siłą ciosów pustynnego zombie. Na potrzeby ujęcia gracz ma zwiększoną odporność na odrzut. Osłonę, kontrę, odliczanie i leczenie obsługuje plugin z wydania `test-26.3.2`.
 
 ## Arsenał Rezonansu
 
