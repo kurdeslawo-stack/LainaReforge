@@ -18,27 +18,21 @@ final class Rift implements Listener {
     private final Map<UUID,Well> wells=new HashMap<>();
     private static final class Well {
         final Player caster;
+        final Tempering.Weapon weapon;
         final Location center;
         final int start,power;
-        final ItemDisplay core,disc;
+        int stored;
         int detonate=42;
         boolean linked;
-        Well(Player player,Location spot,int now,int power,ItemDisplay core,ItemDisplay disc){
-            caster=player;center=spot;start=now;this.power=power;this.core=core;this.disc=disc;
-        }
-        void close(){
-            if(core!=null)core.remove();
-            if(disc!=null)disc.remove();
+        Well(Player player,Location spot,int now,int power){
+            weapon=Tempering.hand(player);caster=player;center=spot;start=now;this.power=power;
         }
     }
     Rift(Forge forge,BiPredicate<Player,Entity> eligible){
         this.forge=forge;this.eligible=eligible;
     }
-    void clear(){wells.values().forEach(Well::close);wells.clear();}
-    void remove(Player p){
-        Well w=wells.remove(p.getUniqueId());
-        if(w!=null)w.close();
-    }
+    void clear(){wells.clear();}
+    void remove(Player p){wells.remove(p.getUniqueId());}
     private boolean staff(Player p){
         return Forge.tester(p)&&p.getGameMode()!=GameMode.SPECTATOR&&
                 Relic.read(p.getInventory().getItemInMainHand())==Relic.KOSTUR;
@@ -46,7 +40,7 @@ final class Rift implements Listener {
     @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true)
     public void melee(PrePlayerAttackEntityEvent event){
         Player p=event.getPlayer();
-        if(staff(p)&&event.getAttacked() instanceof Enemy){
+        if(staff(p)&&(event.getAttacked() instanceof Enemy||forge.duel.opponents(p,event.getAttacked()))){
             event.setCancelled(true);pulse(p);
         }
     }
@@ -77,6 +71,7 @@ final class Rift implements Listener {
     }
     boolean cast(Player p){
         if(p.isSneaking()||forge.arena.student==p&&forge.arena.course==1)return false;
+        if(Tempering.level(p)<2){Forge.hud(p,"Wir • wymaga II poziomu");return true;}
         if(!forge.ready(p,"rift")){
             if(forge.ready(p,"riftInput"))forge.cooling(p,"rift");
             return true;
@@ -89,21 +84,23 @@ final class Rift implements Listener {
         forge.cd(p,"rift",Balance.vortexCooldown(ez));forge.cd(p,"riftInput",5);
         var fx=forge.eclipse;
         boolean show=!forge.quiet.contains(p.getUniqueId());
-        Well w=new Well(p,hit.end,forge.tick,power,show?fx.riftMesh(p,hit.end,false):null,
-                show?fx.riftMesh(p,hit.end,true):null);
+        Well w=new Well(p,hit.end,forge.tick,power);
         wells.put(p.getUniqueId(),w);
-        forge.ascension.debris(p,hit.end,42,4);
-        forge.ascension.souls(p,hit.end);
-        if(show)fx.beam(p,hit.end);
-        hit.end.getWorld().playSound(hit.end,Sound.BLOCK_END_PORTAL_FRAME_FILL,1,.62f);
-        Forge.hud(p,"✦ OSOBLIWOŚĆ • LPM detonuje • traf bronią, by wzmocnić");
+        if(Tempering.level(p)>=4)forge.ascension.souls(p,hit.end);
+        if(show){
+            fx.beam(p,hit.end);
+            if(w.weapon.level()>=3)fx.emblem(p,hit.end,"rift_core",8,.82,false);
+        }
+        hit.end.getWorld().playSound(hit.end,Sound.BLOCK_END_PORTAL_FRAME_FILL,.36f,1.1f);
+        Forge.hud(p,"✦ OSOBLIWOŚĆ • LPM detonuje"+(w.weapon.level()>=4?" • traf bronią, by wzmocnić":""));
         return true;
     }
     void link(Player p,Entity hit){
         Well w=wells.get(p.getUniqueId());
-        if(w==null||w.linked||hit.getWorld()!=w.center.getWorld()||hit.getLocation().distanceSquared(w.center)>25)return;
+        if(w==null||w.weapon.level()<4||w.linked||hit.getWorld()!=w.center.getWorld()||hit.getLocation().distanceSquared(w.center)>25)return;
         w.linked=true;
-        w.center.getWorld().playSound(w.center,Sound.BLOCK_RESPAWN_ANCHOR_CHARGE,.9f,1.8f);
+        forge.eclipse.emblem(p,w.center,"rift_disc",9,1.6,true);
+        w.center.getWorld().playSound(w.center,Sound.BLOCK_RESPAWN_ANCHOR_CHARGE,.35f,1.8f);
         Forge.hud(p,"✦ REAKCJA • +12 do implozji");
     }
     private void pulse(Player p){
@@ -116,10 +113,18 @@ final class Rift implements Listener {
         Aim hit=aim(p,28);
         if(hit==null)return;
         forge.cd(p,"lance",13);
-        if(!forge.quiet.contains(p.getUniqueId()))forge.eclipse.beam(p,hit.end);
-        p.getWorld().playSound(p.getLocation(),Sound.BLOCK_AMETHYST_BLOCK_CHIME,.94f,1.63f);
-        if(hit.target!=null&&forge.eclipse.strike(p,hit.target,15))forge.ascension.gain(p,12);
-        forge.ascension.souls(p,hit.end);
+        if(!forge.quiet.contains(p.getUniqueId())){
+            if(Tempering.level(p)==1)Motion.streak(p.getEyeLocation().add(p.getEyeLocation().getDirection()),hit.end,Motion.VIOLET,3);
+            else forge.eclipse.beam(p,hit.end);
+        }
+        p.getWorld().playSound(p.getLocation(),Sound.BLOCK_AMETHYST_BLOCK_CHIME,.38f,1.63f);
+        var weapon=Tempering.hand(p);
+        if(weapon!=null)forge.artifacts.ray(p,weapon);
+        if(weapon!=null&&hit.target!=null&&forge.eclipse.strike(p,hit.target,15)){
+            forge.temper.hit(p,weapon,hit.target,WeaponRank.Task.HIT);
+            if(weapon.level()>=5)forge.ascension.gain(p,12);
+        }
+        if(Tempering.level(p)>=4)forge.ascension.souls(p,hit.end);
     }
     private List<LivingEntity> targets(Well w){
         Location at=w.center;
@@ -141,18 +146,31 @@ final class Rift implements Listener {
                 remove(p);
                 double power=Balance.implosion(age,w.power)+(w.linked?12:0);
                 List<LivingEntity> victims=targets(w);
+                forge.artifacts.detonate(p,w.weapon,at,w.stored);
+                if(!victims.isEmpty())power*=forge.artifacts.offer(p,w.weapon);
                 boolean connected=false;
-                for(var m:victims)connected|=forge.eclipse.strike(p,m,power);
-                if(connected)forge.ascension.gain(p,25);
+                for(var m:victims)if(forge.eclipse.strike(p,m,power)){
+                    if(!connected||w.weapon.level()==4)forge.temper.hit(p,w.weapon,m,
+                        w.weapon.level()==3&&age>=42?WeaponRank.Task.TECHNIQUE:WeaponRank.Task.COMBO);
+                    connected=true;
+                }
+                if(connected)forge.artifacts.echo(p,w.weapon,at,victims,power);
+                if(connected&&w.weapon.level()>=5)forge.ascension.gain(p,25);
                 forge.eclipse.collapse(p,at,w.linked);
                 if(!victims.isEmpty()&&Relic.read(p.getInventory().getLeggings())==Relic.NOGI)forge.boost(p);
                 Forge.hud(p,"✦ IMPLOZJA • "+victims.size()+" celów"+(w.linked?" • REAKCJA":""));
                 continue;
             }
             if(!forge.quiet.contains(p.getUniqueId()))
-                forge.eclipse.spiral(p,w.core,w.disc,at,age,w.linked);
-            if(age%2==1)forge.ascension.absorb(p,at,5);
-            if(age%4==1)for(var mob:targets(w))forge.ascension.gravity(mob,at,age);
+                forge.eclipse.spiral(p,at,age,42,5,w.linked,w.weapon.level());
+            if(w.weapon.level()>=3&&age%2==1){
+                int n=forge.ascension.absorb(p,at,5);
+                if(n>0&&Artifacts.equipped(p,w.weapon)){
+                    w.stored=Math.min(5,w.stored+n);
+                    Forge.hud(p,"✦ Serce • pociski "+w.stored+"/5");
+                }
+            }
+            if(age%4==1)for(var mob:targets(w))forge.ascension.gravity(mob,at,w.weapon.level()>=3?age:0);
         }
     }
 }

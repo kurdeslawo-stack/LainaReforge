@@ -63,6 +63,12 @@ public final class InventoryStorage {
         return left == 0;
     }
 
+    public boolean replace(int slot, ItemStack expected, ItemStack replacement) {
+        if (slot < 0 || slot >= contents.length || !expected.equals(contents[slot])) return false;
+        contents[slot] = replacement.clone();
+        return true;
+    }
+
     public void commit() {
         inventory.setStorageContents(contents);
     }

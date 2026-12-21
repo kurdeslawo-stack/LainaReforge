@@ -50,18 +50,19 @@ public final class DeathDebt implements Listener {
     private static boolean ours(ItemStack i){
         return i!=null&&i.getType()==Material.TOTEM_OF_UNDYING&&i.getPersistentDataContainer().has(ID,PersistentDataType.BYTE);
     }
+    boolean protectedNow(Player p){return active(p)||grace.getOrDefault(p.getUniqueId(),0)>forge.tick;}
     boolean active(Player p){return trials.containsKey(p.getUniqueId());}
     private double max(Player p){return p.getAttribute(Attribute.MAX_HEALTH).getValue();}
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void lethal(EntityDamageEvent e){
         if(!(e.getEntity() instanceof Player p)||e.getFinalDamage()<=0||p.isDead()
-                ||e.getDamageSource().getCausingEntity() instanceof Player)return;
+                ||e.getDamageSource().getCausingEntity() instanceof Player attacker&&!forge.duel.opponents(p,attacker))return;
         switch(e.getCause()){
             case VOID,KILL,SUICIDE -> {return;}
             default -> {}
         }
-        if(active(p)||grace.getOrDefault(p.getUniqueId(),0)>forge.tick){e.setCancelled(true);return;}
+        if(protectedNow(p)){e.setCancelled(true);return;}
         if(!Forge.tester(p)||p.getGameMode()==GameMode.CREATIVE||p.getGameMode()==GameMode.SPECTATOR
                 ||e.getFinalDamage()<p.getHealth())return;
         var inv=p.getInventory();
@@ -69,10 +70,11 @@ public final class DeathDebt implements Listener {
         if(hand.getType()==Material.TOTEM_OF_UNDYING&&!ours(hand))return;
         EquipmentSlot slot=ours(hand)?EquipmentSlot.HAND:EquipmentSlot.OFF_HAND;
         if(!ours(inv.getItem(slot)))return;
+        if(forge.duel.joined(p)&&!forge.duel.useTotem(p))return;
         e.setCancelled(true);
         // Emit while the client still sees the custom model in the hand.
         p.playEffect(EntityEffect.TOTEM_RESURRECT);
-        inv.setItem(slot,null);
+        if(!forge.duel.joined(p))inv.setItem(slot,null);
         p.setHealth(Math.min(2,max(p)));
         p.setAbsorptionAmount(0);
         begin(p,LIMIT,0);
@@ -85,7 +87,7 @@ public final class DeathDebt implements Listener {
         Trial t=new Trial();t.end=forge.tick+remaining;t.score=score;
         trials.put(p.getUniqueId(),t);t.bar.addPlayer(p);
         Fx.speed(p,"debt",.30);
-        p.sendTitle("§5§lDŁUG ŚMIERCI","§fZabij potwora lub zadaj bossom 100 obrażeń",1,38,5);
+        p.sendTitle("§5§lDŁUG ŚMIERCI",forge.duel.joined(p)?"§fZadaj rywalowi 10 obrażeń":"§fZabij potwora lub zadaj bossom 100 obrażeń",1,38,5);
         p.getWorld().playSound(p.getLocation(),Sound.ENTITY_WITHER_SPAWN,.42f,1.5f);
         refresh(p,t,remaining);
         if(!forge.quiet.contains(p.getUniqueId())){
@@ -102,7 +104,7 @@ public final class DeathDebt implements Listener {
     private void refresh(Player p,Trial t,int ticks){
         t.bar.setProgress(Math.clamp(ticks/200.,0,1));
         t.bar.setColor(ticks<=60?BarColor.RED:BarColor.PURPLE);
-        t.bar.setTitle(String.format(Locale.ROOT,"☠  %.1f s   •   Zabij potwora lub bossowie %.0f / 100",ticks/20.,Math.floor(t.score)));
+        t.bar.setTitle(String.format(Locale.ROOT,forge.duel.joined(p)?"☠  %.1f s   •   PvP %.0f / 10":"☠  %.1f s   •   Zabij potwora lub bossowie %.0f / 100",ticks/20.,Math.floor(t.score)));
     }
     @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true)
     public void empower(EntityDamageByEntityEvent e){
@@ -115,6 +117,10 @@ public final class DeathDebt implements Listener {
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void vanillaBoss(EntityDamageByEntityEvent e){
+        if(e.getEntity() instanceof Player victim&&e.getDamageSource().getCausingEntity() instanceof Player rival
+                &&active(rival)&&forge.duel.opponents(victim,rival)){
+            credit(rival,Math.min(victim.getHealth(),e.getFinalDamage()));return;
+        }
         if(e.getEntity() instanceof LivingEntity mob&&boss(mob)&&mob!=forge.arena.boss&&!hollow(mob)
                 &&e.getDamageSource().getCausingEntity() instanceof Player p&&active(p)&&eligible.test(p,mob))
             credit(p,Math.min(mob.getHealth(),e.getFinalDamage()));
@@ -123,7 +129,7 @@ public final class DeathDebt implements Listener {
         Trial t=trials.get(p.getUniqueId());
         if(t==null||!Double.isFinite(damage)||damage<=0)return;
         t.score+=damage;
-        if(t.score>=100)win(p);
+        if(t.score>=(forge.duel.joined(p)?10:100))win(p);
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void slain(EntityDeathEvent e){
@@ -137,6 +143,7 @@ public final class DeathDebt implements Listener {
     public void heal(EntityRegainHealthEvent e){
         if(e.getEntity() instanceof Player p&&active(p))e.setCancelled(true);
     }
+    void endDuel(Player p){clean(p);grace.remove(p.getUniqueId());}
     private void clean(Player p){
         Trial t=trials.remove(p.getUniqueId());
         if(t==null)return;
@@ -145,8 +152,8 @@ public final class DeathDebt implements Listener {
     private void win(Player p){
         clean(p);
         p.setHealth(max(p));p.setFireTicks(0);
-        grace.put(p.getUniqueId(),forge.tick+100);
-        p.sendTitle("§6§lDŁUG SPŁACONY","§aPełne zdrowie  •  5 s ochrony PvE",1,35,7);
+        grace.put(p.getUniqueId(),forge.tick+(forge.duel.joined(p)?20:100));
+        p.sendTitle("§6§lDŁUG SPŁACONY",forge.duel.joined(p)?"§aPełne zdrowie • 1 s ochrony":"§aPełne zdrowie  •  5 s ochrony PvE",1,35,7);
         Location at=p.getLocation();
         at.getWorld().playSound(at,Sound.UI_TOAST_CHALLENGE_COMPLETE,.75f,1.3f);
         if(!forge.quiet.contains(p.getUniqueId())){
@@ -160,11 +167,12 @@ public final class DeathDebt implements Listener {
         var at=p.getLocation();
         at.getWorld().playSound(at,Sound.ENTITY_WITHER_DEATH,.65f,.7f);
         if(!forge.quiet.contains(p.getUniqueId()))at.getWorld().spawnParticle(Particle.SOUL,at,40,.5,.15,.5,.08);
+        if(forge.duel.joined(p)){forge.duel.end(p);return;}
         if(p.getWorld()==forge.arena.world){
             p.sendMessage("§cDług niespłacony. Odpadasz z próby.");forge.arena.leave(p);
         }else p.setHealth(0);
     }
-    @EventHandler public void quit(PlayerQuitEvent e){pause(e.getPlayer());}
+    @EventHandler public void quit(PlayerQuitEvent e){if(forge.duel.joined(e.getPlayer()))forge.duel.end(null);else pause(e.getPlayer());}
     private void pause(Player p){
         Trial t=trials.get(p.getUniqueId());
         if(t==null)return;
@@ -200,7 +208,7 @@ public final class DeathDebt implements Listener {
             refresh(p,t,left);
             if(left%20==0){
                 p.playSound(p.getLocation(),Sound.BLOCK_NOTE_BLOCK_BELL,.7f,left<=60?1.8f:.75f);
-                if(left<=60)p.sendTitle("§c§l"+left/20,"§fZabij potwora lub zadaj jeszcze "+(int)Math.ceil(100-t.score)+" obrażeń bossom",0,13,3);
+                if(left<=60)p.sendTitle("§c§l"+left/20,forge.duel.joined(p)?"§fZadaj rywalowi jeszcze "+(int)Math.ceil(10-t.score)+" obrażeń":"§fZabij potwora lub zadaj jeszcze "+(int)Math.ceil(100-t.score)+" obrażeń bossom",0,13,3);
             }
             if(forge.quiet.contains(id)){t.clock.forEach(Entity::remove);t.clock.clear();continue;}
             visuals(p,t,left);

@@ -93,8 +93,8 @@ final class Aegis implements Listener {
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void absorb(EntityDamageByEntityEvent e){
-        if(!(e.getEntity() instanceof Player p)||!(e.getDamageSource().getCausingEntity() instanceof Enemy)
-                ||!equipped(p)||e.getFinalDamage()<=0)return;
+        if(!(e.getEntity() instanceof Player p)||!(e.getDamageSource().getCausingEntity() instanceof Enemy||forge.duel.opponents(p,e.getDamageSource().getCausingEntity()))
+                ||!equipped(p)||forge.debt.protectedNow(p)||e.getFinalDamage()<=0)return;
         Ward w=wards.get(p.getUniqueId());
         if(forge.ready(p,"aegis")){
             clear(p);
@@ -120,6 +120,10 @@ final class Aegis implements Listener {
         if(amount<=0)return;
         w.left=Math.max(0,w.left-amount);
         boolean broken=w.left<=.001;
+        if(broken){
+            var weapon=Tempering.hand(p);
+            if(weapon!=null&&weapon.level()>=5&&weapon.has(Rune.REVENGE))forge.ascension.gain(p,15);
+        }
         boolean counter=broken&&w.max>6&&Relic.full(p);
         w.note=String.format(Locale.ROOT,"   •   %s−%.1f osłony   •   −%.2f HP",counter?"KONTRA   •   ":"",amount,e.getFinalDamage());
         w.feedback=forge.tick+35;

@@ -23,6 +23,7 @@ import org.bukkit.event.inventory.*;
 final class Forge implements Listener {
     final JavaPlugin plugin;
     final Foundry arena;
+    final Duel duel=new Duel(this);
     final DeathDebt debt;
     final Workshop workshop;
     final Matrix matrix=new Matrix(this);
@@ -33,31 +34,35 @@ final class Forge implements Listener {
     final Map<UUID,Integer> landed=new HashMap<>();
     final Eclipse eclipse;
     final Rift rift;
+    final Tempering temper;
     final Ascension ascension;
+    final Artifacts artifacts;
     final Map<UUID,Integer> moves=new HashMap<>();
     final Map<UUID,Integer> rhythm=new HashMap<>();
 
     final Set<UUID> second=new HashSet<>();
     int tick;
     Forge(JavaPlugin plugin,java.util.function.BiPredicate<Player,Entity> eligible){
-        eclipse=new Eclipse(this,eligible);
-        rift=new Rift(this,eligible);
-        ascension=new Ascension(this,eligible);
         this.plugin=plugin;
+        eclipse=new Eclipse(this,eligible);
+        artifacts=new Artifacts(this);
+        rift=new Rift(this,eligible);
+        temper=new Tempering(this);
+        ascension=new Ascension(this,eligible);
         arena=new Foundry(this);
         debt=new DeathDebt(this,eligible);
         workshop=new Workshop(this);
     }
     void start(){
         for(Relic r:Relic.values())if(Relic.read(r.make())!=r)throw new IllegalStateException(r.name());
-        for(Listener listener:List.of(this,matrix,aegis,debt,arena,workshop,eclipse,rift,ascension))Bukkit.getPluginManager().registerEvents(listener,plugin);
+        for(Listener listener:List.of(duel,this,matrix,aegis,debt,arena,workshop,eclipse,rift,ascension,temper))Bukkit.getPluginManager().registerEvents(listener,plugin);
         Bukkit.getOnlinePlayers().forEach(debt::resume);
         Bukkit.getScheduler().runTaskTimer(plugin,this::update,1,1);
-        plugin.getLogger().info("RESONANCE_FORGE_READY gear=13 models=36 ultimates=3 totem=DeathDebt weapons=Eclipse+Tempest+Rift shield=Aegis arena=Odlewnia");
+        plugin.getLogger().info("RESONANCE_FORGE_READY duel=true gear=13 models=55 runes=5 heart=true ultimates=3 ranks=6 totem=DeathDebt weapons=Eclipse+Tempest+Rift shield=Aegis arena=Odlewnia");
     }
     void stop(){
 
-        debt.stop();arena.reset();
+        duel.end(null);debt.stop();arena.reset();
         for(Player p:Bukkit.getOnlinePlayers())Fx.speed(p,"support",0);
         ascension.stop();rift.clear();eclipse.stop();
         aegis.stop();
@@ -106,6 +111,9 @@ final class Forge implements Listener {
         var show=new ItemStack(Material.NETHER_STAR);
         show.editMeta(meta->meta.displayName(Relic.line("✦ Pokaz • Zaćmienie i Burza",0xffc762)));
         m.inv.setItem(4,show);
+        var bench=new ItemStack(Material.ANVIL);
+        bench.editMeta(meta->meta.displayName(Relic.line("Misje • Serce • Runy • Awans",0xffcd6b)));
+        m.inv.setItem(6,bench);
         m.inv.setItem(22,DeathDebt.make());
         p.openInventory(m.inv);
     }
@@ -118,6 +126,9 @@ final class Forge implements Listener {
             if(p.getInventory().firstEmpty()>=0)p.getInventory().addItem(Relic.values()[i].make());
             else hud(p,"Zwolnij miejsce w plecaku.");
         }
+        if(n==6)Bukkit.getScheduler().runTask(plugin,()->{
+            if(p.isOnline()&&tester(p)&&p.getOpenInventory().getTopInventory().getHolder() instanceof Menu)temper.open(p);
+        });
         if(n==22)command(p,new String[]{"totem"});
         if(n==4)Bukkit.getScheduler().runTask(plugin,()->{
             if(p.isOnline()&&tester(p)){p.closeInventory();command(p,new String[]{"pokaz"});}
@@ -144,17 +155,45 @@ final class Forge implements Listener {
             case "kostur" -> {
                 if(p.getInventory().firstEmpty()<0){p.sendMessage("§cZwolnij jedno miejsce.");return true;}
                 p.getInventory().addItem(Relic.KOSTUR.make());
-                p.sendMessage("§dKostur • PPM wir, LPM impuls lub detonacja, Shift + PPM zapora");
+                p.sendMessage("§dKostur • LPM impuls • /rezonans ulepsz");
             }
-            case "bronie" -> {
+            case "serce" -> {
+                if(p.getInventory().firstEmpty()<0)p.sendMessage("§cZwolnij miejsce.");
+                else {p.getInventory().addItem(Artifacts.heart());p.sendMessage("§6Serce Odlewnika • druga ręka • poziom IV+");}
+            }
+            case "ewolucje" -> {
+                if(Arrays.stream(p.getInventory().getStorageContents()).filter(Objects::isNull).count()<6){
+                    p.sendMessage("§cZwolnij 6 miejsc.");return true;
+                }
+                for(var path:List.of(WeaponRank.Path.HUNTER,WeaponRank.Path.REAPER))
+                    for(var type:List.of(Relic.OSTRZE,Relic.KUSZA,Relic.KOSTUR)){
+                        var item=type.make();
+                        Tempering.describe(item,new WeaponRank(6,0,path));
+                        p.getInventory().addItem(item);
+                    }
+                ammo(p);
+                p.sendMessage("§6Łowca • pierwsze trzy §dŻniwiarz • kolejne trzy §b/rezonans runy");
+            }
+            case "ulepsz","misje","runy" -> temper.open(p);
+            case "odlamki" -> temper.testPayment(p);
+            case "bronie","pokazowe" -> {
                 if(Arrays.stream(p.getInventory().getStorageContents()).filter(Objects::isNull).count()<3){
                     p.sendMessage("§cPotrzebujesz 3 wolnych miejsc na bronie. Sam kostur odbierzesz przez /rezonans kostur.");return true;
                 }
-                p.getInventory().addItem(Relic.OSTRZE.make(),Relic.KUSZA.make(),Relic.KOSTUR.make());
+                boolean demo=args[0].equalsIgnoreCase("pokazowe");
+                for(Relic r:List.of(Relic.OSTRZE,Relic.KUSZA,Relic.KOSTUR)){
+                    var weapon=r.make();
+                    if(demo)Tempering.describe(weapon,WeaponRank.LEGACY);
+                    p.getInventory().addItem(weapon);
+                }
                 ammo(p);
+                if(!demo){
+                    p.sendMessage("§6Poziom I • Trafiaj potwory. §b/rezonans ulepsz §7• sprawdź misję i koszt awansu.");
+                    return true;
+                }
                 p.sendMessage("§e✦ Trafiaj potwory • przy 100% kucnij i naciśnij F");
                 p.sendMessage("§6Miecz • LPM lub fala pod PPM   §bKusza • przytrzymaj PPM, potem PPM żeby strzelić");
-                p.sendMessage("§dKostur • PPM wir, LPM impuls lub detonacja, Shift + PPM zapora");
+                p.sendMessage("§dKostur • LPM impuls • /rezonans ulepsz");
             }
             case "pokaz" -> {
                 if(cooling(p,"show"))return true;
@@ -171,10 +210,11 @@ final class Forge implements Listener {
                     p.sendMessage("§cPotrzebujesz 13 wolnych miejsc. Po jednej sztuce odbierzesz w /rezonans.");return true;}
                 for(Relic r:Relic.values())p.getInventory().addItem(r.make());
                 ammo(p);
-                p.sendMessage("§b✦ Zestaw wydany. §7/rezonans proba • /rezonans arena • /rezonans start");
+                p.sendMessage("§b✦ Zestaw wydany • bronie I • /rezonans ulepsz. §7/rezonans proba • /rezonans arena • /rezonans start");
             }
             case "efekty" -> {if(!quiet.add(id))quiet.remove(id);p.sendMessage("§bAura • "+(quiet.contains(id)?"wyłączona":"aktywna"));}
-            case "arena" -> arena.enter(p);
+            case "pvp" -> duel.toggle(p);
+            case "arena" -> {if(!duel.joined(p))arena.enter(p);}
             case "start" -> arena.begin(p);
             case "wyjdz" -> arena.leave(p);
             case "zapora","warsztat" -> arena.trial(p,args[0].equalsIgnoreCase("zapora"));
@@ -216,6 +256,7 @@ final class Forge implements Listener {
         if(r==Relic.KOSTUR&&p.getGameMode()!=GameMode.SPECTATOR){
             if(!p.isSneaking()&&!(arena.student==p&&arena.course==1))return;
             e.setCancelled(true);
+            if(Tempering.level(p)<3){hud(p,"Zapora • wymaga III poziomu");return;}
             if(cooling(p,"wall"))return;
             var data=p.getPersistentDataContainer();
             int ez=data.getOrDefault(Relic.key("ez"),PersistentDataType.INTEGER,0),m=data.getOrDefault(Relic.key("moc"),PersistentDataType.INTEGER,0);
@@ -252,7 +293,7 @@ final class Forge implements Listener {
                 hud(owner,"✦ Zapora  "+remaining+"/3  •  "+(until-tick)/20.+" s");
             }
             for(Arrow a:center.getNearbyEntitiesByType(Arrow.class,9)){
-                if(!(a.getShooter() instanceof AbstractSkeleton)||a.isDead()||a.isOnGround())continue;
+                if(!(a.getShooter() instanceof AbstractSkeleton)&&!(a.getShooter() instanceof Player enemy&&duel.opponents(owner,enemy))||a.isDead()||a.isOnGround())continue;
                 Vector offset=a.getLocation().subtract(center).toVector(),v=a.getVelocity();
                 double d=offset.dot(normal),speed=v.dot(normal);
                 if(speed>=-.001||d<0||d+speed>0)continue;
@@ -271,7 +312,7 @@ final class Forge implements Listener {
 
     @EventHandler(ignoreCancelled=true)
     public void knock(com.destroystokyo.paper.event.entity.EntityKnockbackByEntityEvent e){
-        if(!(e.getEntity() instanceof Player p)||!(e.getHitBy() instanceof Enemy)||!tester(p)||e.getKnockback().lengthSquared()<.001)return;
+        if(!(e.getEntity() instanceof Player p)||!(e.getHitBy() instanceof Enemy||duel.opponents(p,e.getHitBy()))||!tester(p)||e.getKnockback().lengthSquared()<.001)return;
         if(p.isOnGround()&&Relic.read(p.getInventory().getBoots())==Relic.BUTY&&ready(p,"boots")){
             e.setKnockback(e.getKnockback().multiply(.25));cd(p,"boots",80);hud(p,"✦ Kotwica • −75% odrzutu");Fx.ring(p.getLocation(),.8,14,Fx.GOLD);
         }
@@ -279,11 +320,11 @@ final class Forge implements Listener {
     }
     void boost(Player p){moves.put(p.getUniqueId(),tick+40);}
     void update(){
-        tick++;
+        tick++;duel.tick();
         if(tick%100==0)timers.values().removeIf(t->{t.values().removeIf(n->n<=tick);return t.isEmpty();});
         walls.removeIf(w->!w.update());
         eclipse.tick();
-        rift.tick();ascension.tick();
+        artifacts.tick();rift.tick();ascension.tick();temper.tick();
         aegis.tick();debt.tick();
         for(Player p:Bukkit.getOnlinePlayers()){
             UUID id=p.getUniqueId();
@@ -299,7 +340,7 @@ final class Forge implements Listener {
             if(tick%2==0)eclipse.regalia(p);
             if(tick%4==0&&tester(p)&&!quiet.contains(id)){
                 var held=Relic.read(p.getInventory().getItemInMainHand());
-                if(held==Relic.KOSTUR||Relic.full(p)&&(held==Relic.OSTRZE||held==Relic.KUSZA))Fx.orbit(p,Relic.full(p));
+                if((held==Relic.KOSTUR||Relic.full(p)&&(held==Relic.OSTRZE||held==Relic.KUSZA))&&Tempering.level(p)>=4)Fx.orbit(p,Relic.full(p));
                 if(master(p)&&p.getVelocity().lengthSquared()<.01&&tick%120<24)Fx.ring(p.getLocation(),.55+(tick%120)*.045,24,Fx.GOLD);
             }
         }

@@ -134,13 +134,13 @@ public final class Resonance implements Listener, TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            List<String> options = localPilot ? List.of("daj", "proba","menu","kostur","totem","bronie","pokaz","set","arena","start","wyjdz","efekty","kronika","zapora","warsztat","rytm","staty","matryca","ksiegi") : List.of("daj");
+            List<String> options = localPilot ? List.of("daj", "proba","pvp","menu","kostur","totem","bronie","misje","ulepsz","pokazowe","odlamki","serce","runy","ewolucje","pokaz","set","arena","start","wyjdz","efekty","kronika","zapora","warsztat","rytm","staty","matryca","ksiegi") : List.of("daj");
             return options.stream().filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
         return args.length == 2 && args[0].equalsIgnoreCase("daj") ? null : List.of();
     }
 
-    private ItemStack createSword() { return Relic.OSTRZE.make(); }
+    private ItemStack createSword() { return Relic.OSTRZE.make(localPilot); }
 
     private void spawnTrial(Player player) {
         Location base = player.getLocation();
@@ -174,7 +174,7 @@ public final class Resonance implements Listener, TabExecutor {
                 trial.remove();
             }
         }, 20L * 180);
-        player.sendMessage("§bWidmo gotowe. §7Atakuj mieczem lub strzelaj z kuszy. Co trzeci atak odpala finał!");
+        player.sendMessage("§bWidmo gotowe. §7Od poziomu II co trzeci atak miecza lub kuszy odpala finał. Widmo nie liczy się do misji.");
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -249,7 +249,7 @@ public final class Resonance implements Listener, TabExecutor {
                 || event.getFinalDamage() <= 0.0 || !player.equals(event.getDamageSource().getDirectEntity())) {
             return;
         }
-        recordHit(player,event.getEntity(),finishes.remove(player.getUniqueId())==event);
+        recordHit(player,event.getEntity(),finishes.remove(player.getUniqueId())==event,event.getFinalDamage());
     }
 
     @EventHandler
@@ -261,11 +261,11 @@ public final class Resonance implements Listener, TabExecutor {
         if(forge!=null&&forge.debt.active(player))event.debtBoost();
         event.addResonance(finish?Balance.bonus(event.baseDamage()):0, applied->{
             if(forge!=null)forge.debt.credit(player,applied);
-            if(applied>0)recordHit(player,carrier,finish);
+            if(applied>0)recordHit(player,carrier,finish,applied);
         });
     }
 
-    private void recordHit(Player player, Entity target,boolean finish) {
+    private void recordHit(Player player, Entity target,boolean finish,double damage) {
         UUID id=player.getUniqueId();
         Attempt attempt=attempts.remove(id);
         if (attempt == null || attempt.tick() != Bukkit.getCurrentTick()
@@ -276,8 +276,17 @@ public final class Resonance implements Listener, TabExecutor {
 
         if(!attempt.full() || !eligible(player,target))return;
         if(forge!=null){
-            forge.ascension.melee(player,target,finish);
-            forge.eclipse.confirmedSlash(player);
+            var weapon=Tempering.hand(player);
+            if(weapon!=null){
+                forge.temper.hit(player,weapon,target,finish?WeaponRank.Task.COMBO:WeaponRank.Task.HIT);
+                if(weapon.level()>=5)forge.ascension.gain(player,finish?20:12);
+                if(weapon.level()>=4){
+                    forge.ascension.melee(player,target,finish);
+                    if(target instanceof org.bukkit.entity.LivingEntity mob)forge.artifacts.slash(player,mob,weapon,finish,damage);
+                }
+                if(weapon.level()==1){forge.eclipse.confirmedSlash(player,target);return;}
+            }
+            forge.eclipse.confirmedSlash(player,target);
             forge.rift.link(player,target);
         }
         if(finish){
@@ -307,6 +316,8 @@ public final class Resonance implements Listener, TabExecutor {
 
     private boolean eligible(Player player, Entity target) {
         var team = player.getScoreboard().getEntryTeam(player.getScoreboardEntryName());
+        if(target instanceof Player victim)return forge!=null&&forge.duel.opponents(player,victim)&&!victim.isInvulnerable();
+        if(forge!=null&&forge.duel.joined(player))return false;
         if (!(target instanceof Enemy) || target.isDead() || !target.isValid() || target.isInvulnerable()
                 || !target.getWorld().equals(player.getWorld())
                 || (team != null && team.hasEntry(target.getScoreboardEntryName()))) {
@@ -345,9 +356,11 @@ public final class Resonance implements Listener, TabExecutor {
 
     private void paint(ItemStack stack, NamespacedKey model) {
         if (swordId(stack) != null) {
+            var w=Tempering.read(stack);
+            NamespacedKey resolved=w!=null&&w.level()==6?Relic.model(model.getKey()+"_vi"+(w.reaper()?"_reaper":"")):model;
             stack.editMeta(meta -> {
-                if (!model.equals(meta.getItemModel())) {
-                    meta.setItemModel(model);
+                if (!resolved.equals(meta.getItemModel())) {
+                    meta.setItemModel(resolved);
                 }
             });
         }

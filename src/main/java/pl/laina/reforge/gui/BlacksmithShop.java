@@ -47,6 +47,17 @@ public final class BlacksmithShop implements Listener {
     private final TransactionLogService transactions;
     private final Path file;
     private final Offer debt=new Offer("dlug_smierci",512,pl.laina.reforge.resonance.DeathDebt.make());
+    private final List<Offer> weapons = java.util.stream.Stream.of(
+            pl.laina.reforge.resonance.Relic.OSTRZE, pl.laina.reforge.resonance.Relic.KUSZA,
+            pl.laina.reforge.resonance.Relic.KOSTUR)
+            .map(type -> new Offer("rezonans_"+type.name(),512,type.make())).toList();
+
+    private boolean weaponEnabled(Player p,Offer offer){
+        return plugin.resonancePilot() && p.hasPermission("lainareforge.admin")
+            && weapons.stream().anyMatch(w->w==offer)
+            && offers.stream().noneMatch(o->o.id().equalsIgnoreCase(offer.id()));
+    }
+
     private boolean debtEnabled(Player p) {
         return plugin.resonancePilot() && p.hasPermission("lainareforge.admin") && offers.size()<MAX_OFFERS
                 && offers.stream().noneMatch(o->o.id().equals(debt.id()));
@@ -181,6 +192,13 @@ public final class BlacksmithShop implements Listener {
         back.editMeta(meta -> meta.displayName(text("Wróć do recyklera", NamedTextColor.AQUA)));
         inventory.setItem(BACK, back);
         if (player.hasPermission("lainareforge.admin") && plugin.resonancePilot()) {
+            for(int i=0;i<weapons.size();i++){
+                Offer offer=weapons.get(i);
+                if(!weaponEnabled(player,offer)||wouldRefundPrice(offer.reward(),offer.price()))continue;
+                holder.slots.put(46+i,offer);
+                inventory.setItem(46+i,icon(offer.reward(),text("Kup • 512 odłamków • poziom I",NamedTextColor.GOLD)));
+            }
+            inventory.setItem(51, icon(new ItemStack(Material.ANVIL), text("Misja i awans broni w ręce", NamedTextColor.GOLD)));
             inventory.setItem(53, icon(new ItemStack(Material.ECHO_SHARD), text("Rezonans • sala testowa", NamedTextColor.AQUA)));
             inventory.setItem(52, icon(new ItemStack(Material.ENCHANTED_BOOK), text("Matryca • aktywuj profil w ręce", NamedTextColor.GOLD)));
         }
@@ -225,13 +243,13 @@ public final class BlacksmithShop implements Listener {
                 || !event.getCursor().getType().isAir() || !player.hasPermission("lainareforge.use")) {
             return;
         }
-        if ((event.getRawSlot() == 53 || event.getRawSlot() == 52) && plugin.resonancePilot()
+        if ((event.getRawSlot() >= 51 && event.getRawSlot() <= 53) && plugin.resonancePilot()
                 && player.hasPermission("lainareforge.admin")) {
             int button = event.getRawSlot();
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (player.getOpenInventory().getTopInventory() != holder.inventory) return;
                 player.closeInventory();
-                player.performCommand(button == 53 ? "rezonans" : "rezonans matryca");
+                player.performCommand(button == 53 ? "rezonans" : button==51 ? "rezonans ulepsz" : "rezonans matryca");
             });
             return;
         }
@@ -258,7 +276,7 @@ public final class BlacksmithShop implements Listener {
     }
 
     private void buy(Player player, Holder holder, Offer offer) {
-        if ((offer==debt?!debtEnabled(player):!offers.contains(offer)) || wouldRefundPrice(offer.reward(), offer.price())) {
+        if ((offer==debt?!debtEnabled(player):!offers.contains(offer)&&!weaponEnabled(player,offer)) || wouldRefundPrice(offer.reward(), offer.price())) {
             player.sendMessage(text("Oferta się zmieniła. Otwórz sklep ponownie.", NamedTextColor.RED));
             return;
         }

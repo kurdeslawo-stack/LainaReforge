@@ -125,6 +125,13 @@ def export(name,stage,kind):
         texture='sun' if kind=='sword' else 'storm'
         model['textures']={'forge':ns+':item/'+texture,'particle':ns+':item/'+texture}
         stage+=3 if kind=='sword' else 6
+    if name.endswith('_reaper'):
+        model['textures']={'forge':ns+':item/reaper','particle':ns+':item/reaper'}
+    if kind=='heart':
+        transforms['gui']=dict(rotation=[0,8,0],scale=[.96]*3)
+        for hand,sign in [('right',1),('left',-1)]:
+            transforms['firstperson_'+hand+'hand']=dict(rotation=[0,-14*sign,0],scale=[.61]*3,translation=[.7*sign,1.3,0])
+            transforms['thirdperson_'+hand+'hand']=dict(rotation=[0,0,0],scale=[.76]*3,translation=[0,3,0])
     models[name]=model
     put('assets/'+ns+'/models/item/'+name+'.json',model)
     put('assets/'+ns+'/items/'+name+'.json',{'hand_animation_on_swap':False,'model':{'type':'minecraft:model','model':ns+':item/'+name,'tints':[{'type':'minecraft:constant','value':0xfbeff1+stage-0x1000000}]}})
@@ -237,6 +244,80 @@ block(0,0,8,7,6,1)
 block(0,1.7,8.3,.79,6.2,9,0,22.5)
 block(1,-1.7,6,.45,6.3,11,0,-22.5)
 export("rift_shard",1,"armor")
+# Awakened variants keep the native charge selector and shader material of each base state.
+def crest(kind):
+    for side in (-1,1):
+        if kind=='sword':
+            for i in range(3):
+                x=side*(5.2+.63*i);y=-2.1+1.23*i
+                block(x,y,1.05,3.8,1.1,1,0,-45*side)
+                block(x,y,.58,3.55,1.32,10+i,0,-45*side)
+                gem(x+side*1.52,y+1.52,.83)
+            for i in range(3):gem(side*(5.9-.53*i),4.6+3*i,1.18-.17*i)
+        elif kind=='bow':
+            for i in range(5):
+                x=side*(4.4+i*1.61);y=5.45+i*.79
+                block(x,y,1.54,3.3,1.45,1,0,-45*side)
+                block(x,y,.85,3.12,1.68,9+i%4,0,-45*side)
+                block(x,y,.32,2.95,1.82,13,0,-45*side)
+            gem(12.88*side,10.45,1.64)
+        else:
+            for i in range(6):
+                a=math.pi*(i+1)/7
+                x=side*7.9*math.sin(a);y=9.1+7.9*math.cos(a)
+                gem(x,y,1.34+.42*(i%2))
+                block(x,y,2.58,.22,.38,11,0,45*side)
+            block(1.48*side,16.3,.52,3.94,1.08,11,0,-22.5*side)
+    if kind=='staff':gem(0,17.4,1.95)
+for stage,name in enumerate(('ostrze_rezonansu','ostrze_rezonansu_naladowane','przelamanie')):
+    els=list(models[name]['elements']);crest('sword');export(name+'_vi',stage,'sword')
+els=list(models['kostur']['elements']);crest('staff');export('kostur_vi',1,'staff')
+def awakened(node):
+    if isinstance(node,list):return [awakened(x) for x in node]
+    if isinstance(node,dict):
+        if node.get('type')=='minecraft:model':
+            return dict(node,model=node['model']+'_vi')
+        return {k:awakened(v) for k,v in node.items()}
+    return node
+for name in ('kusza','naciag_0','naciag_1','naciag_2','kotwica'):
+    els=list(models[name]['elements']);crest('bow');export(name+'_vi',int(name=='kotwica'),'bow')
+put(f'assets/{ns}/items/kusza_vi.json',{'hand_animation_on_swap':False,'model':awakened(selector)})
+# Obsidian reliquary, nested diamond and a split crown around a molten heart.
+els=[]
+for side in [-1,1]:
+    for y,width in enumerate([1,2,3,4,5,5,4,3]):
+        x=side*width*.86
+        block(x,-3.3+y*.88,1.56,1.52,2.1,0)
+        block(x,-3.3+y*.88,1.1,1,2.4,5+y%3)
+        block(x-side*.62,-3.3+y*.88,.35,.92,2.55,14)
+    block(2*side,2.6,2.3,1.4,2.4,6,0,side*22.5)
+    for i in range(3):
+        block(side*(5+i*.62),1+i*1.6,1.14,2.1,1.3,1,0,-side*22.5)
+        block(side*(5+i*.62),1+i*1.6,.38,1.95,1.52,10+i,0,-side*22.5)
+    gem(5.4*side,-2.5,1.45)
+    gem(2*side,5,1.65)
+for z in [-1,1]:
+    for size,ink,depth in [(4.6,0,.4),(3.8,14,.62),(2.8,15,.8),(1.6,7,1.1),(.85,13,1.4)]:
+        block(0,-.22,size,size,depth,ink,z*1.1,45)
+gem(0,5.9,2.4)
+gem(0,-5.7,1.75)
+export('serce_odlewnika',1,'heart')
+colors=['11091f','210d32','44184e','682383','b34fc2','581735','ed3287','ffbbdc','400561','9f1dff','cc0877','ff4e97','ff9efc','fff4fe','b00b54','ff274c']
+put(f'assets/{ns}/textures/item/reaper.png',png(colors))
+put(f'assets/{ns}/textures/item/reaper.png.mcmeta',{'animation':{'frametime':1,'interpolate':True}})
+for original in list(models):
+    if not original.endswith('_vi'):continue
+    sword=original.startswith(('ostrze','przelamanie'))
+    kind='sword' if sword else 'staff' if original=='kostur_vi' else 'bow'
+    els=list(models[original]['elements'])
+    for side in (-1,1):
+        for i in range(4):
+            x=side*((5.8 if kind=='bow' else 2.5)+i*.83)
+            y=(7 if kind!='sword' else -1)-i*.65-.23*i*i
+            block(x,y,1.32-.2*i,2.65,.91,1,0,side*22.5)
+            block(x,y,.62-.09*i,2.45,1.05,9+i,0,side*22.5)
+    export(original+'_reaper',0,kind)
+put(f'assets/{ns}/items/kusza_vi_reaper.json',files[f'assets/{ns}/items/kusza_vi.json'].replace(b'_vi"',b'_vi_reaper"'))
 for model in models.values():
     for el in model['elements']:
         assert all(-16<=a<b<=32 for a,b in zip(el['from'],el['to']))

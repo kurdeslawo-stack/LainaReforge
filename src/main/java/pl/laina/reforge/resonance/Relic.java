@@ -69,6 +69,11 @@ public enum Relic {
         if(original==null||original.getType().isAir())return;
         Relic type=read(original);
         if(original.getPersistentDataContainer().has(key(type!=null&&type.ordinal()<3?"ultimate_v7":"odlew_v5"))){
+            if(Tempering.weapon(type)&&!original.getPersistentDataContainer().has(key("mastery"))){
+                var legacy=original.clone();
+                Tempering.describe(legacy,WeaponRank.LEGACY);
+                inv.setItem(slot,legacy);
+            }
             if(type!=null&&type.isArmor()&&original.getItemMeta().getEquippable().getSlot()!=type.type.getEquipmentSlot()){
                 ItemStack repaired=original.clone();
                 repaired.editMeta(type::applyEquipment);
@@ -96,6 +101,7 @@ public enum Relic {
         }
         if(type==null)return;
         type.refresh(stack);
+        if(Tempering.weapon(type))Tempering.describe(stack,WeaponRank.LEGACY);
         inv.setItem(slot,stack);
     }
 
@@ -183,7 +189,8 @@ public enum Relic {
             }
         });
     }
-    ItemStack make(){
+    public ItemStack make(){return make(true);}
+    ItemStack make(boolean progression){
         ItemStack item=new ItemStack(type);
         item.editMeta(m->{
             String id=UUID.randomUUID().toString();
@@ -218,6 +225,7 @@ public enum Relic {
             }
         });
         refresh(item);
+        if(progression&&Tempering.weapon(this))Tempering.describe(item,WeaponRank.NEW);
         return item;
     }
     static boolean full(Player p){

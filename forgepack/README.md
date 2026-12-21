@@ -26,13 +26,13 @@ Lokalny prototyp na Paper 26.3 i Java 25. Dostęp przez konto z uprawnieniem `la
 
 1. Połącz się klientem Java 26.3 z `127.0.0.1:25565`. Zaakceptuj obie paczki. Do pierwszej próby wybierz zwykły renderer Minecrafta bez zewnętrznych shaderów. Przy włączonej paczce serwerowej nie dokładaj drugiej kopii ZIP.
 2. Stań na otwartym terenie. `/rezonans pokaz` uruchamia krótki pokaz zaćmienia, burzy i cięć przed tobą. Sam pokaz nie zadaje obrażeń. Widać jasne rozbłyski.
-3. `/rezonans bronie` wydaje miecz, kuszę i kostur (3 wolne miejsca). Sam kostur odbierzesz przez `/rezonans kostur`. Przy wolnym slocie obie komendy wyposażenia (bronie i set) dodają też 32 strzały. `/rezonans` otwiera kuźnię, gdzie można też wybrać pojedyncze części. `/rezonans set` potrzebuje 13 wolnych miejsc. Załóż zbroję ręcznie. `/rezonans efekty` przełącza dodatkowe animacje, zachowując mechanikę walki.
+3. `/rezonans bronie` wydaje miecz, kuszę i kostur na poziomie I (3 wolne miejsca). Sam kostur odbierzesz przez `/rezonans kostur`. Przy wolnym slocie obie komendy wyposażenia (bronie i set) dodają też 32 strzały. `/rezonans` otwiera kuźnię, gdzie można też wybrać pojedyncze części. `/rezonans set` potrzebuje 13 wolnych miejsc. Załóż zbroję ręcznie. `/rezonans efekty` przełącza dodatkowe animacje, zachowując mechanikę walki.
 4. `/rezonans proba` stawia widmo na płaskim podłożu. Wypróbuj na nim wszystkie trzy bronie. Do sprawdzenia osłony włącz tryb przetrwania i daj się uderzyć wrogiemu mobowi.
 5. `/rezonans arena` przenosi do osobnej sali. Zaproś do czterech testerów łącznie. `/rezonans start` rozpoczyna walkę. Kiedy młot wybierze Ciebie, biegnij za złotymi strzałkami. Nad paskiem przedmiotów zobaczysz kierunek i odległość. W grupie tylko wskazana osoba musi wejść na pole. `/rezonans wyjdz` wraca do miejsca wejścia.
 
 ## Berło Osobliwości
 
-Odbierz berło przez `/rezonans kostur`. Zwykły PPM celuje w moba lub powierzchnię do 24 bloków. Na pustym terenie wir powstaje na końcu zasięgu. Przez 2,1 s ściąga do ośmiu widocznych wrogów w promieniu 5 bloków. Bossowie Odlewni, Hollow King oraz bossowie Minecrafta pozostają na miejscu. Po 2,1 s następuje implozja za 34 obrażenia. Nad jej środkiem otwiera się oko. Po połączeniu ataków oko jest większe. Odnowienie trwa 8 s. Testowy Ezoteryzm skraca je do 6 s, Moc daje do 8 dodatkowych obrażeń.
+Odbierz berło przez `/rezonans kostur`. Od poziomu II PPM celuje w moba lub powierzchnię do 24 bloków. Na pustym terenie wir powstaje na końcu zasięgu. Przez 2,1 s ściąga do ośmiu widocznych wrogów w promieniu 5 bloków. Bossowie Odlewni, Hollow King oraz bossowie Minecrafta pozostają na miejscu. Po 2,1 s następuje implozja za 34 obrażenia. Odnowienie trwa 8 s. Testowy Ezoteryzm skraca je do 6 s, Moc daje do 8 dodatkowych obrażeń.
 
 - Traf wroga wewnątrz wiru mieczem lub kuszą, aby dodać 12 obrażeń do implozji. Wzmocnienie działa raz na wir. Najłatwiej zacząć od PPM berłem i od razu strzelić z kuszy.
 - LPM podczas działania wiru odpala go wcześniej. Im dłużej czekasz, tym mocniejszy wybuch. Poza wirem LPM wystrzeliwuje impuls do 28 bloków za 15 obrażeń co 0,65 s. Obowiązuje zwykła chwilowa odporność mobów po ciosie.
@@ -64,10 +64,10 @@ Odbierz berło przez `/rezonans kostur`. Zwykły PPM celuje w moba lub powierzch
 
 ## Moce broni
 
-Podczas lokalnego testu zdobądź trzy bronie przez `/rezonans bronie`. Pasek energii jest wspólny. Przy 100% wyceluj i naciśnij Shift + F. Zwykłe F nadal zmienia rękę. Śmierć, wylogowanie lub zmiana świata zeruje energię i dusze. Obrażenia poniżej podano przed redukcją.
+Podczas lokalnego testu odbierz trzy bronie V poziomu przez `/rezonans pokazowe`. Pasek energii jest wspólny. Przy 100% wyceluj i naciśnij Shift + F. Zwykłe F nadal zmienia rękę. Śmierć, wylogowanie lub zmiana świata zeruje energię i dusze. Obrażenia poniżej podano przed redukcją.
 
-- **Śmierć Słońca**. Pełne trafienia dają 12, 12 i 20 energii. Finał przyzywa rycerza, który po 0,6 s tnie za 12. PPM wywołuje na podłożu do ośmiu filarów za 9 na cel. Poniżej 15% zdrowia działa egzekucja z odnowieniem 4 s. Bossowie i cele od 150 maks. HP dostają zamiast niej cios za 18. Ultimate przyzywa olbrzyma, po 1,6 s uderza za 88 w promieniu 8 bloków.
-- **Gniew Niebios**. Trafienie strzałą daje 20 energii. Pieczęć trwa 8 s, po śmierci przeskakuje na dwóch wrogów. Trzecia salwa po trafieniu potwora detonuje do ośmiu znaków. Ultimate przywołuje sześć kusz na 6 s. Oddają łącznie 10 strzałów po 14. Cel można zmienić własnym trafieniem.
-- **Koniec Rzeczywistości**. Trafiony impuls daje 12 energii, udana implozja 25. Wir pochłania wrogie strzały. Zabójstwa z kosturem w ręce gromadzą do pięciu dusz, zużywanych przy następnym ataku z celem. Ultimate otwiera portal, zrzuca włócznie i kończy się implozją za 76 po 2,4 s. Bossowie zachowują pozycję.
+- **Śmierć Słońca**. Od III poziomu PPM wysyła falę ognia. Trafiony cel płonie przez 3 s, pobliscy wrogowie przez 2 s. Od IV poziomu po trzecim pełnym trafieniu następuje dodatkowe cięcie. Moc specjalna uderza po 1,6 s za 88 w promieniu 8 bloków.
+- **Gniew Niebios**. Od II poziomu po drugim strzale usłyszysz sygnał. Traf trzecim bełtem, żeby wywołać burzę. Od III poziomu możesz nałożyć pieczęcie, a od IV po śmierci celu znak przeskakuje na kolejnych wrogów. Moc specjalna oddaje do 10 strzałów po 14 w ciągu 6 s. Cel możesz zmienić własnym trafieniem.
+- **Koniec Rzeczywistości**. LPM wysyła impuls. Od II poziomu PPM otwiera wir, a LPM przyspiesza implozję. Od III wir pochłania wrogie strzały. Od IV zabójstwa z kosturem w ręce gromadzą do pięciu dusz. Moc specjalna przyciąga potwory i kończy się implozją za 76 po 2,4 s. Bossowie zachowują pozycję.
 
 Polecenie `/rezonans efekty` ogranicza oprawę wizualną. Żaden z tych ataków nie wymaga niszczenia bloków.

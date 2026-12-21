@@ -3,7 +3,7 @@ import re,moderngl as gl,numpy as np
 from PIL import Image
 # The charged model must be selected by the native component, even on legacy stacks.
 def verify_crossbow():
-    for key in ('kusza','kotwica'):
+    for key in ('kusza','kotwica','kusza_vi','kusza_vi_reaper'):
         root=json.loads(files[f'assets/{ns}/items/{key}.json'])['model']
         assert root['property']=='minecraft:charge_type'
         loaded=next(c['model'] for c in root['cases'] if c['when']=='arrow')

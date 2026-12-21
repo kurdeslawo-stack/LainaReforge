@@ -18,12 +18,15 @@ import org.joml.Vector3f;
 
 /** Fixed-duration display animations. Damage is resolved separately from the visuals. */
 final class Eclipse implements Listener {
-    private static final Particle.DustOptions EMBER=new Particle.DustOptions(Color.fromRGB(253,63,18),1.25f);
-    private static final Particle.DustOptions CORE=new Particle.DustOptions(Color.fromRGB(255,235,143),1.1f);
+    private static final Color BLUE=Color.fromRGB(102,207,255);
+    static final Particle.DustOptions STEEL=new Particle.DustOptions(Color.fromRGB(155,205,228),.55f);
+    static final Particle.DustOptions ASH=new Particle.DustOptions(Color.fromRGB(245,179,93),.65f);
+    static final Particle.DustOptions MIST=new Particle.DustOptions(Color.fromRGB(162,141,207),.59f);
     private final Forge forge;
     private final BiPredicate<Player,Entity> eligible;
     private final Map<UUID,Integer> shots=new HashMap<>();
     private final Set<UUID> reverse=new HashSet<>();
+    private final Map<Display,Player> accents=new HashMap<>();
     private final Map<Display,Integer> displays=new HashMap<>();
     private final Set<Clip> clips=new LinkedHashSet<>();
 
@@ -48,17 +51,30 @@ final class Eclipse implements Listener {
         this.forge=forge;
         this.eligible=eligible;
     }
-    void interrupt(Player p){clips.removeIf(c->c.owner==p);}
+    void endRound(Player p){
+        interrupt(p);
+        UUID id=p.getUniqueId();
+        shots.remove(id);volleys.remove(id);
+        bolts.values().removeIf(b->{
+            if(b.owner!=p)return false;
+            if(!b.arrow.isInBlock())b.arrow.remove();
+            return true;
+        });
+    }
+    void interrupt(Player p){
+        clips.removeIf(c->c.owner==p);
+        accents.forEach((effect,owner)->{if(owner==p)effect.remove();});
+    }
     void stop(){
         displays.keySet().forEach(Entity::remove);
-        bolts.clear();volleys.clear();displays.clear();clips.clear();shots.clear();reverse.clear();
+        bolts.clear();volleys.clear();displays.clear();accents.clear();clips.clear();shots.clear();reverse.clear();
     }
     void tick(){
         trails();
         int now=forge.tick;
         displays.entrySet().removeIf(e->{
             if(e.getValue()>now&&e.getKey().isValid())return false;
-            e.getKey().remove();return true;
+            accents.remove(e.getKey());e.getKey().remove();return true;
         });
         if(clips.isEmpty())return;
         for(var clip:List.copyOf(clips)){
@@ -102,121 +118,165 @@ final class Eclipse implements Listener {
         displays.put(d,forge.tick+life);
         return d;
     }
-    void cut(Player p,Location center,int side,double size,int life){
-        Quaternionf view=face(p);
-        ItemDisplay blade=mesh(center,"solar_arc",life,new Quaternionf(view).rotateZ(side*.69f),size*.25,.42);
-        run(p,1,life-1,a->{
-            double t=(a+1.)/life;
-            double radius=size*(.35+.7*Math.sin(t*2.35));
-            pose(blade,new Quaternionf(view).rotateZ((float)(side*(.78-1.42*t))),radius,
-                    radius*(.1+.63*Math.sin(t*Math.PI)));
+    // Each cue uses one short-lived model anchored at the impact point.
+    void emblem(Player p,Location at,String model,int life,double diameter,boolean flat){
+        if(muted(p)||!at.isChunkLoaded()||!at.getBlock().isPassable())return;
+        Quaternionf tilt=flat?new Quaternionf().rotateX((float)Math.PI*.5f):new Quaternionf();
+        ItemDisplay d=mesh(at,model,life,tilt,.05,.05);
+        if(d==null)return;
+        if(!flat)d.setBillboard(Display.Billboard.CENTER);
+        accents.put(d,p);
+        run(p,0,life,t->{
+            if(!d.isValid())return;
+            if(muted(p)){d.remove();return;}
+            double fade=Math.min(1,Math.min((t+1)/4.,(life-t)/4.));
+            double size=diameter*fade*(.93+.07*Math.sin(Math.PI*t/life));
+            pose(d,new Quaternionf(tilt).rotateZ((float)(t*.046)),size,size);
         });
     }
-    void confirmedSlash(Player p){
+    void finishCue(Player p,Location at,Tempering.Weapon w){
+        if(muted(p)||w.level()!=6)return;
+        if(w.hunter()){
+            for(int i=0;i<4;i++){
+                double a=i*Math.PI*.5;
+                Motion.streak(at.clone().add(1.25*Math.cos(a),.3,1.25*Math.sin(a)),at,Motion.HONEY,4);
+            }
+        }else{
+            for(int i=0;i<8;i++){
+                double a=i*Math.PI*.25;
+                Motion.streak(at,at.clone().add(1.7*Math.cos(a),.28,1.7*Math.sin(a)),Motion.VIOLET,5);
+            }
+        }
+    }
+    void cut(Player p,Location center,int side,double width){
+        if(muted(p))return;
+        Location eye=p.getEyeLocation();
+        run(p,0,3,t->{if(!muted(p))Motion.blade(center,eye,side,width,t);});
+    }
+    void confirmedSlash(Player p,Entity target){
         if(!Forge.tester(p)||!forge.ready(p,"cut")||muted(p))return;
         forge.cd(p,"cut",5);
         boolean right=reverse.add(p.getUniqueId());
         if(!right)reverse.remove(p.getUniqueId());
-        int side=right?1:-1;
-        Location l=p.getEyeLocation();
-        Vector forward=l.getDirection();
-        Vector lateral=new Vector(Math.cos(Math.toRadians(l.getYaw())),0,Math.sin(Math.toRadians(l.getYaw())));
-        Location at=l.clone().add(forward.clone().multiply(2.18)).subtract(0,.35,0);
-        cut(p,at,side,3.8,8);
-        at.getWorld().playSound(at,Sound.ENTITY_PLAYER_ATTACK_SWEEP,.68f,right?1.32f:.87f);
-        at.getWorld().playSound(at,Sound.ITEM_TRIDENT_RIPTIDE_1,.23f,1.81f);
-        run(p,0,5,a->{
-            for(int j=0;j<5;j++){
-                double angle=((a*5+j)/24.-.5)*2.65;
-                Location point=l.clone().add(forward.clone().multiply(1.86*Math.cos(angle)))
-                    .add(lateral.clone().multiply(side*1.78*Math.sin(angle))).add(0,.64*Math.sin(angle)-.27,0);
-                Fx.dot(point,0,0,0,CORE);
-                Fx.dot(point,0,-.10,0,EMBER);
-            }
-        });
+        Location at=target.getLocation().add(0,target.getHeight()*.6,0);
+        Vector toward=p.getEyeLocation().toVector().subtract(at.toVector());
+        if(toward.lengthSquared()>1)at.add(toward.normalize().multiply(Math.min(.55,target.getWidth()*.48)));
+        if(Tempering.level(p)==1)Motion.sparks(at,p.getEyeLocation().getDirection(),3,true);
+        else cut(p,at,right?1:-1,2.1);
+        at.getWorld().playSound(at,Sound.ENTITY_PLAYER_ATTACK_SWEEP,.38f,right?1.22f:.87f);
     }
     void contact(Player p,Entity mob,int stage){
         if(muted(p))return;
         Location l=mob.getLocation().add(0,mob.getHeight()*.6,0);
-        l.getWorld().spawnParticle(Particle.FLAME,l,11,.17,.22,.17,.085);
-        l.getWorld().spawnParticle(Particle.CRIT,l,9,.24,.25,.24,.31);
-        l.getWorld().playSound(l,Sound.BLOCK_AMETHYST_BLOCK_CHIME,.83f,.77f+.46f*stage);
-        if(stage==2){
-            for(int s:new int[]{-1,1}){
-                Quaternionf q=face(p).rotateZ(s*.64f);
-                var spark=mesh(l.clone().add(s*.43,.43,0),"sun_blade",7,q,.32,.78);
-                run(p,1,6,a->pose(spark,q,.55-a*.08,1.42-.2*a));
-            }
-        }
-        if(stage==2)l.getWorld().playSound(l,Sound.BLOCK_RESPAWN_ANCHOR_CHARGE,.58f,1.5f);
+        if(stage==2)Motion.sparks(l,p.getEyeLocation().getDirection(),3,true);
+        if(stage==2)l.getWorld().playSound(l,Sound.BLOCK_AMETHYST_BLOCK_CHIME,.35f,1.53f);
     }
     void nova(Player p,Entity mob,Location hit){
         // Resolve after the triggering damage event so it never modifies its own hit or sweep.
         run(p,1,1,a->splash(p,hit,mob,4.3,14,6,false));
         forge.cd(p,"flare",0);
         forge.aegis.renew(p);
-        if(!muted(p))sun(p,hit);
-    }
-    // Independent cosmetic meshes. Their apparent impacts never apply another hit.
-    void rain(Player p,Location center,boolean electric){
-        int count=electric?5:3;
-        float yaw=(float)-Math.toRadians(p.getYaw());
-        for(int i=0;i<count;i++){
-            int delay=electric?i*2:i;
-            double azimuth=Math.TAU*i/count+yaw;
-            double x=Math.cos(azimuth),z=Math.sin(azimuth);
-            run(p,delay,1,ignored->{
-                if(muted(p))return;
-                Quaternionf q=new Quaternionf().rotateY(yaw).rotateZ((float)(-x*(electric?.47:.19)));
-                Location base=center.clone();base.setYaw(0);base.setPitch(0);
-                ItemDisplay blade=mesh(base.clone().add(3*x,5,3*z),electric?"ion_lance":"sun_blade",14,q,.05,.05);
-                if(blade==null)return;
-                run(p,0,14,a->{
-                    if(!blade.isValid())return;
-                    double t=Math.min(1,a/7.),radius=3-(electric?2.45:1.55)*t*t;
-                    double y=5-(electric?3.4:4.15)*t*t;
-                    Location pos=base.clone().add(radius*x,y,radius*z);
-                    blade.teleport(pos);
-                    double k=Math.min(1,(a+1)*.38)*Math.min(1,(14-a)*.22);
-                    pose(blade,q,k*(electric?1.5:2.6),k*(electric?4.7:3.8));
-                    if(a==7){
-                        Location impact=pos.clone().subtract(0,y+.42,0);
-                        Fx.ring(impact,.82,16,electric?Fx.ICE:CORE);
-                        pos.getWorld().spawnParticle(electric?Particle.ELECTRIC_SPARK:Particle.FLAME,impact,13,.22,.21,.22,.12);
-                    }
-                });
-            });
+        if(!muted(p)){
+            int level=Tempering.level(p);
+            if(level>=4)emblem(p,hit.clone().add(0,1.35,0),"black_sun",10,1.02,false);
+            hit.getWorld().spawnParticle(Particle.FLAME,hit,7,.2,.17,.2,.045);
+            hit.getWorld().playSound(hit,Sound.BLOCK_ANVIL_LAND,.17f,1.74f);
         }
     }
-    void sun(Player p,Location hit){
-        rain(p,hit,false);
-        World w=hit.getWorld();
-        Location high=hit.clone().add(0,1.82,0);
-        Quaternionf q=face(p);
-        ItemDisplay star=mesh(high,"black_sun",20,q,.44,.44);
-        w.playSound(hit,Sound.ENTITY_WARDEN_SONIC_CHARGE,.7f,1.72f);
-        w.playSound(hit,Sound.BLOCK_END_PORTAL_FRAME_FILL,.79f,.69f);
-        run(p,0,20,a->{
-            double t=a/19.;
-            double diameter=.21+3.68*Math.pow(Math.sin(Math.PI*t),.64);
-            pose(star,new Quaternionf(q).rotateZ((float)(2.1*t)),diameter,diameter);
-            if(a<13){
-                for(int i=0;i<8;i++){
-                    double rad=i*Math.TAU/8+3.1*t;
-                    Fx.dot(high,(2.3-3*t)*Math.sin(rad),-1.8+2.6*t,(2.3-3*t)*Math.cos(rad),i%2==0?CORE:EMBER);
-                }
-            }
-            if(a==8){
-                cut(p,hit,1,5.75,10);cut(p,hit,-1,5.75,10);
-                w.playSound(hit,Sound.ENTITY_GENERIC_EXPLODE,.91f,.66f);
-                w.playSound(hit,Sound.BLOCK_ANVIL_LAND,.26f,1.86f);
-                w.spawnParticle(Particle.FLAME,hit,42,.35,.3,.35,.22);
-                w.spawnParticle(Particle.LAVA,hit,13,.4,.4,.4);
-            }
-            if(a>=9&&a%2==1)Fx.ring(hit.clone().subtract(0,.74,0),(a-8)*.385,34,a%4==1?EMBER:CORE);
-        });
+    // Short, bounded traces. Leave the first metre clear in first person.
+    void trace(Location from,Location to,Particle.DustOptions tint){
+        Vector delta=to.toVector().subtract(from.toVector());
+        double distance=delta.length();
+        if(distance<.05)return;
+        int n=(int)Math.clamp(Math.ceil(distance*2.7),3,44);
+        for(int i=1;i<=n;i++){
+            double t=i/(double)n;
+            Fx.dot(from,delta.getX()*t,delta.getY()*t,delta.getZ()*t,tint);
+        }
     }
-    void portal(Player p,Location l,double diameter,int ticks,boolean flat){
+    void lightning(Player p,Location bottom,double length){
+        if(muted(p))return;
+        if(!bottom.isChunkLoaded())return;
+        double height=Math.min(length,4.2);
+        var roof=bottom.getWorld().rayTraceBlocks(bottom,new Vector(0,1,0),height,FluidCollisionMode.NEVER,true);
+        if(roof!=null)height=roof.getHitPosition().distance(bottom.toVector());
+        Location prev=bottom.clone().add(0,height,0);
+        var random=java.util.concurrent.ThreadLocalRandom.current();
+        for(int i=1;i<=6;i++){
+            double t=i/6.,r=.28*Math.sin(t*Math.PI);
+            Location next=bottom.clone().add(r*random.nextDouble(-1,1),height*(1-t),r*random.nextDouble(-1,1));
+            trace(prev,next,STEEL);
+            if(i==3)trace(next,next.clone().add(.34,-.42,.23),STEEL);
+            prev=next;
+        }
+        Motion.sparks(bottom,new Vector(0,1,0),5,false);
+    }
+    void storm(Player p,Location center){
+        if(muted(p)||!center.isChunkLoaded())return;
+        var world=center.getWorld();
+        var roof=world.rayTraceBlocks(center,new Vector(0,1,0),5,FluidCollisionMode.NEVER,true);
+        double h=roof==null?5:roof.getHitPosition().distance(center.toVector());
+        if(h>.65){
+            var fork=mesh(center.clone().add(0,h*.5,0),"fork",5,new Quaternionf(),1.08,h);
+            if(fork!=null){
+                fork.setBillboard(Display.Billboard.VERTICAL);
+                accents.put(fork,p);
+                run(p,1,4,t->pose(fork,new Quaternionf(),1.08-.27*t,h));
+            }
+        }
+        Motion.sparks(center,new Vector(0,1,0),6,false);
+        world.playSound(center,Sound.ITEM_TRIDENT_THUNDER,.48f,1.34f);
+    }
+    void arc(Location from,Location to){
+        Vector delta=to.toVector().subtract(from.toVector());
+        if(delta.lengthSquared()<.12)return;
+        Vector normal=new Vector(-delta.getZ(),0,delta.getX());
+        if(normal.lengthSquared()<.001)normal=new Vector(1,0,0);
+        normal.normalize();
+        Location last=from;
+        int n=(int)Math.clamp(Math.ceil(delta.length()/1.4),3,9);
+        for(int i=1;i<=n;i++){
+            double t=i/(double)n;
+            double offset=i==n?0:Math.sin(t*Math.PI)*(i%2==0?.14:-.14);
+            Location next=from.clone().add(delta.clone().multiply(t)).add(normal.clone().multiply(offset));
+            Motion.streak(last,next,BLUE,2);
+            Fx.dot(next,0,0,0,STEEL);
+            last=next;
+        }
+    }
+    void spiral(Player p,Location at,int age,int duration,double radius,boolean linked,int tier){
+        if(age%2!=0||muted(p))return;
+        double remaining=Math.clamp(1.-age/(double)duration,0,1);
+        if(age<=2&&tier>=3)Motion.rim(at,radius,MIST);
+        for(int arm=0;arm<2;arm++){
+            double a=arm*Math.PI+age*.13+age*age*.003;
+            double r=.16+Math.min(radius*.35,2)*remaining;
+            Location start=at.clone().add(Math.cos(a)*r,-.32*remaining,Math.sin(a)*r);
+            Location end=at.clone().add(Math.cos(a+.78)*r*.77,.09,Math.sin(a+.78)*r*.77);
+            Motion.streak(start,end,linked&&arm==0?Motion.HONEY:Motion.VIOLET,3);
+        }
+    }
+    void collapse(Player p,Location at,boolean linked){
+        if(muted(p))return;
+        at.getWorld().playSound(at,Sound.BLOCK_END_PORTAL_FRAME_FILL,.42f,.78f);
+        for(int i=0;i<10;i++){
+            double a=i*Math.TAU/10;
+            Location start=at.clone().add(Math.cos(a)*1.5,.4*Math.sin(a*3),Math.sin(a)*1.5);
+            Motion.streak(start,at,linked?Motion.HONEY:Motion.VIOLET,4);
+        }
+    }
+    void beam(Player p,Location to){
+        if(muted(p))return;
+        Location eye=p.getEyeLocation();
+        if(eye.distanceSquared(to)>1.44){
+            double yaw=Math.toRadians(eye.getYaw());
+            Location hand=eye.clone().add(eye.getDirection().multiply(1.05))
+                .add(-.29*Math.cos(yaw),-.21,-.29*Math.sin(yaw));
+            Motion.streak(hand,to,Motion.VIOLET,3);
+        }
+        Fx.dot(to,0,0,0,MIST);
+    }
+    private void portal(Player p,Location l,double diameter,int ticks,boolean flat){
         Quaternionf basis=flat?new Quaternionf().rotateX((float)Math.PI*.5f):face(p);
         ItemDisplay gate=mesh(l,"gate",ticks,basis,.25,.25);
         run(p,0,ticks,a->{
@@ -224,90 +284,6 @@ final class Eclipse implements Listener {
             double d=diameter*Math.min(1,Math.sin(t*Math.PI)*2.15);
             pose(gate,new Quaternionf(basis).rotateZ((float)(t*2.39)),d,d);
         });
-    }
-    void lightning(Player p,Location bottom,double length){
-        Location mid=bottom.clone().add(0,length*.5,0);
-        var q=new Quaternionf().rotateY((float)-Math.toRadians(p.getYaw()));
-        var bolt=mesh(mid,"fork",7,q,1.4,length);
-        run(p,1,6,a->pose(bolt,q,a%2==0?1.63: .55,length));
-        for(int i=0;i<15;i++)Fx.dot(bottom,.17*Math.sin(i*1.6),length*i/15,.12*Math.cos(i),Fx.ICE);
-        bottom.getWorld().spawnParticle(Particle.ELECTRIC_SPARK,bottom,11,.23,.14,.23,.19);
-    }
-    void storm(Player p,Location center){
-        rain(p,center,true);
-        World world=center.getWorld();
-        portal(p,center.clone().add(0,3.8,0),5.5,23,true);
-        portal(p,center.clone().subtract(0,1.1,0),3.7,19,true);
-        world.playSound(center,Sound.ITEM_TRIDENT_THUNDER,.65f,1.45f);
-        run(p,0,19,a->{
-            if(a%3==0){
-                double k=a*Math.TAU/18;
-                Location ground=a==0||a==18?center:center.clone().add(1.87*Math.cos(k),0,1.87*Math.sin(k));
-                lightning(p,ground,3.9);
-                world.playSound(ground,Sound.ENTITY_FIREWORK_ROCKET_BLAST,.36f,1.04f+a*.04f);
-            }
-            if(a%2==0)Fx.ring(center,1+.18*a,28,a%4==0?Fx.UV:Fx.ICE);
-        });
-    }
-    ItemDisplay riftMesh(Player p,Location at,boolean flat){
-        var rotation=flat?new Quaternionf().rotateX(1.31f):face(p);
-        return mesh(at,flat?"rift_disc":"rift_core",46,rotation,.35,.35);
-    }
-    void spiral(Player p,ItemDisplay core,ItemDisplay disc,Location at,int age,boolean linked){
-        double r=Math.min(1,age/7.)*Math.min(1,(44-age)/9.);
-        double diameter=r*(linked?2.45:1.75);
-        pose(core,face(p).rotateZ(age*.145f),diameter,diameter);
-        pose(disc,new Quaternionf().rotateX(1.27f).rotateY((float)(.27*Math.sin(age*.12)))
-                .rotateZ(-age*.19f),r*6.4,r*6.4);
-        for(int i=0;i<12;i++){
-            double t=((age+i*3)%18)/18.;
-            double a=age*.28+i*Math.TAU/3+t*2;
-            double radius=(1-t)*4.6;
-            Fx.dot(at,radius*Math.cos(a),Math.sin(i+age*.16)*radius*.32,radius*Math.sin(a),
-                    linked?Fx.GOLD:i%2==0?Fx.UV:Fx.ICE);
-        }
-    }
-    void collapse(Player p,Location at,boolean linked){
-        at.getWorld().playSound(at,Sound.ENTITY_WARDEN_SONIC_BOOM,.75f,.63f);
-        if(muted(p))return;
-        var ring=mesh(at,"rift_disc",10,face(p),.45,.45);
-        run(p,0,10,a->{
-            pose(ring,face(p).rotateZ(a*.21f),.5+a*.55,.5+a*.55);
-            Fx.ring(at,.5+a*.47,28,linked?Fx.GOLD:Fx.UV);
-        });
-        if(linked){cut(p,at,1,5,10);cut(p,at,-1,5,10);}
-        Location high=at.clone().add(0,2.85,0);
-        Quaternionf view=new Quaternionf().rotateY((float)-Math.toRadians(p.getYaw()));
-        var eye=mesh(high,"void_eye",21,view,.05,.05);
-        var crown=mesh(high,"rift_disc",21,view,.05,.05);
-        run(p,0,21,a->{
-            double t=a/20.,open=Math.sin(Math.PI*t);
-            pose(eye,view,open*(linked?6.1:4.6),open*open*3.1);
-            pose(crown,new Quaternionf(view).rotateZ(a*.21f),open*4.9,open*4.9);
-            if(a==8)at.getWorld().playSound(high,Sound.ENTITY_ENDERMAN_SCREAM,.38f,.62f);
-            if(a>5&&a<16){
-                for(int i=0;i<16;i++){
-                    double angle=a*.48+i*.8,r=.12+.46*Math.sin(i*Math.PI/16);
-                    Fx.dot(at,r*Math.cos(angle),i*.18,r*Math.sin(angle),i%2==0?Fx.ICE:Fx.UV);
-                }
-            }
-        });
-    }
-    void beam(Player p,Location to){
-        Location from=p.getEyeLocation().subtract(0,.22,0);
-        Vector v=to.toVector().subtract(from.toVector());
-        int n=(int)Math.clamp(v.length()*4,8,74);
-        Vector side=new Vector(-v.getZ(),0,v.getX());
-        if(side.lengthSquared()>.001)side.normalize();
-        for(int i=1;i<=n;i++){
-            double t=(double)i/n;
-            Location l=from.clone().add(v.clone().multiply(t));
-            double r=.14*Math.sin(t*Math.PI);
-            Fx.dot(l,0,0,0,Fx.ICE);
-            Fx.dot(l,r*Math.cos(i*.58)*side.getX(),r*Math.sin(i*.58),r*Math.cos(i*.58)*side.getZ(),Fx.UV);
-        }
-        var mark=mesh(to,"rift_disc",7,face(p),1.35,1.35);
-        run(p,1,6,a->pose(mark,face(p).rotateZ(a*.35f),1.5-a*.22,1.5-a*.22));
     }
     void defend(Player p,boolean counter){
         Location at=p.getLocation().add(0,.82,0);
@@ -343,14 +319,11 @@ final class Eclipse implements Listener {
     }
 
     void demo(Player p,Location spot){
-        sun(p,spot);
-        run(p,27,1,a->storm(p,spot));
-        run(p,55,1,a->{
-            cut(p,spot,-1,5.1,13);cut(p,spot,1,5.1,13);
-            spot.getWorld().playSound(spot,Sound.ENTITY_WARDEN_SONIC_BOOM,.61f,1.53f);
-        });
+        cut(p,spot,1,3.2);
+        run(p,18,1,a->storm(p,spot));
+        run(p,36,22,t->spiral(p,spot,t,22,3,false,3));
+        run(p,58,1,t->collapse(p,spot,false));
     }
-
 
     @EventHandler(priority=EventPriority.HIGH)
     public void use(PlayerInteractEvent e){
@@ -361,7 +334,7 @@ final class Eclipse implements Listener {
     }
     @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true)
     public void useEntity(PlayerInteractEntityEvent e){
-        if(e.getHand()==EquipmentSlot.HAND&&e.getRightClicked() instanceof Enemy&&fire(e.getPlayer()))e.setCancelled(true);
+        if(e.getHand()==EquipmentSlot.HAND&&(e.getRightClicked() instanceof Enemy||forge.duel.opponents(e.getPlayer(),e.getRightClicked()))&&fire(e.getPlayer()))e.setCancelled(true);
     }
     private boolean fire(Player p){
         if(!Forge.tester(p)||p.getGameMode()==GameMode.SPECTATOR)return false;
@@ -369,6 +342,7 @@ final class Eclipse implements Listener {
         Relic r=Relic.read(held);
         if(r==Relic.KOSTUR)return forge.rift.cast(p);
         if(r!=Relic.OSTRZE)return false;
+        if(Tempering.level(p)<3){Forge.hud(p,"Fala ognia • wymaga III poziomu");return true;}
         if(!forge.ready(p,"flare")){
             if(forge.ready(p,"flareInput"))forge.cooling(p,"flare");
             return true;
@@ -376,8 +350,7 @@ final class Eclipse implements Listener {
         forge.cd(p,"flare",100);forge.cd(p,"flareInput",5);
         Location eye=p.getEyeLocation();
         p.swingMainHand();
-        p.getWorld().playSound(eye,Sound.ENTITY_BLAZE_SHOOT,1,.71f);
-        p.getWorld().playSound(eye,Sound.ITEM_TRIDENT_RIPTIDE_3,.74f,1.27f);
+        if(!muted(p))p.getWorld().playSound(eye,Sound.ENTITY_BLAZE_SHOOT,.43f,1.35f);
         p.sendActionBar(Relic.line("✦  ROZŁAM  •  5 s",0xffad31));
         fly(p,eye,eye.getDirection());
         forge.ascension.fissure(p,eye,eye.getDirection());
@@ -385,13 +358,27 @@ final class Eclipse implements Listener {
     }
     private static final class Volley {
         final int tick,charge;
-        boolean spent;
-        Volley(int tick,int charge){this.tick=tick;this.charge=charge;}
+        final Tempering.Weapon weapon;
+        final Location start;
+        boolean spent,heart,sniper;
+        double power=1;
+        Volley(int tick,int charge,Tempering.Weapon weapon,Location start){
+            this.tick=tick;this.charge=charge;this.weapon=weapon;this.start=start;
+        }
     }
-    private record Bolt(AbstractArrow arrow,Player owner,Volley volley){}
+    private static final class Bolt {
+        final AbstractArrow arrow;
+        final Player owner;
+        final Volley volley;
+        Location previous;
+        Bolt(AbstractArrow arrow,Player owner,Volley volley){
+            this.arrow=arrow;this.owner=owner;this.volley=volley;previous=arrow.getLocation();
+        }
+    }
     private final Map<UUID,Volley> volleys=new HashMap<>();
     private final Map<UUID,Bolt> bolts=new HashMap<>();
 
+    // Group delayed multishot projectiles within the same pull.
     // Vanilla handles pulling, stored ammunition, trajectory, pickups and crystal explosions.
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void launch(EntityShootBowEvent event){
@@ -399,17 +386,21 @@ final class Eclipse implements Listener {
                 ||Relic.read(event.getBow())!=Relic.KUSZA||!(event.getProjectile() instanceof AbstractArrow arrow))return;
         UUID id=p.getUniqueId();
         Volley volley=volleys.get(id);
-        if(volley==null||volley.tick!=forge.tick){
-            int charge=shots.merge(id,1,(a,b)->(a+1)%3);
-            volley=new Volley(forge.tick,charge);
+        var weapon=Tempering.read(event.getBow());
+        if(weapon==null)return;
+        if(volley==null||forge.tick-volley.tick>3||!volley.weapon.id().equals(weapon.id())){
+            if(volley==null||!volley.weapon.id().equals(weapon.id()))shots.remove(id);
+            int charge=weapon.level()<2?1:shots.merge(id,1,(a,b)->(a+1)%3);
+            volley=new Volley(forge.tick,charge,weapon,p.getLocation());
+            volley.heart=Artifacts.equipped(p,weapon);
+            volley.sniper=forge.artifacts.snipe(p,weapon);
+            if(charge==0)volley.power=forge.artifacts.offer(p,weapon);
             volleys.put(id,volley);
             boolean big=charge==0;
-            Forge.hud(p,big?"⚡  OKO CYKLONU  ⚡":charge==2?"◆ ◆ ◇   NASTĘPNY BEŁT • BURZA":"◆ ◇ ◇   SERCE BURZY");
-            if(!muted(p)){
-                Location eye=p.getEyeLocation();
-                Location muzzle=eye.clone().add(eye.getDirection().multiply(1.48)).add(0,-.16,0);
-                portal(p,muzzle,big?2.45:1.26,9,false);
-                p.getWorld().playSound(eye,Sound.ENTITY_GUARDIAN_ATTACK,.31f,big?.72f:1.9f);
+            if(weapon.level()>=2)Forge.hud(p,big?"⚡  OKO CYKLONU  ⚡":charge==2?"◆ ◆ ◇   NASTĘPNY BEŁT • BURZA":"◆ ◇ ◇   SERCE BURZY");
+            if(!muted(p)&&weapon.level()>=2){
+                if(charge==2)p.playSound(p.getLocation(),Sound.BLOCK_AMETHYST_BLOCK_CHIME,.47f,1.8f);
+                if(big)p.playSound(p.getLocation(),Sound.ITEM_CROSSBOW_SHOOT,.58f,.72f);
             }
         }
         bolts.put(arrow.getUniqueId(),new Bolt(arrow,p,volley));
@@ -421,14 +412,16 @@ final class Eclipse implements Listener {
             int age=forge.tick-b.volley.tick;
             if(age>200||arrow.isDead()||!arrow.isValid()||arrow.isInBlock()||
                     !b.owner.isOnline()||b.owner.getWorld()!=arrow.getWorld())return true;
-            if(age<=42&&!muted(b.owner)){
+            if(age>0&&age<=32&&!muted(b.owner)){
                 var at=arrow.getLocation();
-                Vector velocity=arrow.getVelocity();
-                boolean big=b.volley.charge==0;
-                for(int i=0;i<6;i++){
-                    double t=i/6.,a=(age+t)*2.6,r=big?.19:.09;
-                    Fx.dot(at,-velocity.getX()*t,-velocity.getY()*t,-velocity.getZ()*t,Fx.ICE);
-                    Fx.dot(at,-velocity.getX()*t+r*Math.cos(a),-velocity.getY()*t+r*Math.sin(a),-velocity.getZ()*t,big?Fx.GOLD:Fx.UV);
+                Location last=b.previous;
+                b.previous=at;
+                if(last.getWorld()!=at.getWorld()||last.distanceSquared(at)>64)return false;
+                Vector step=at.toVector().subtract(last.toVector());
+                if(step.lengthSquared()>.06){
+                    boolean charged=b.volley.charge==0||b.volley.sniper;
+                    if(b.volley.weapon.level()>=2)Motion.streak(last,at,charged?Motion.SILVER:BLUE,charged?3:2);
+                    if(age>1)Fx.dot(at,-step.getX()*.33,-step.getY()*.33,-step.getZ()*.33,STEEL);
                 }
             }
             return false;
@@ -446,7 +439,7 @@ final class Eclipse implements Listener {
         if(!(e.getEntity() instanceof LivingEntity mob)||!eligible.test(b.owner,mob)){
             e.setCancelled(true);return;
         }
-        if(!b.volley.spent&&e.getDamage()>0)e.setDamage(b.volley.charge==0?34:18);
+        if(!b.volley.spent&&e.getDamage()>0)e.setDamage((b.volley.weapon.level()==1?15:b.volley.charge==0?34:18)*b.volley.power+(b.volley.sniper?28:0));
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void impact(EntityDamageByEntityEvent e){
@@ -455,23 +448,32 @@ final class Eclipse implements Listener {
         Player p=b.owner;
         if(e.getEntity() instanceof EnderCrystal crystal){
             b.volley.spent=true;
-            if(!muted(p))lightning(p,crystal.getLocation(),4);
+            if(b.volley.weapon.level()>=2&&!muted(p))lightning(p,crystal.getLocation(),4);
             return;
         }
         if(e.getFinalDamage()<=0||!(e.getEntity() instanceof LivingEntity mob)||!eligible.test(p,mob))return;
         b.volley.spent=true;
         boolean big=b.volley.charge==0;
-        forge.ascension.arrow(p,mob,big);
+        var weapon=b.volley.weapon;
+        int tier=weapon.level();
+        boolean distant=b.volley.start.distanceSquared(mob.getLocation())>=64;
+        forge.temper.hit(p,weapon,mob,tier==3&&distant?WeaponRank.Task.TECHNIQUE:
+            big?WeaponRank.Task.COMBO:WeaponRank.Task.HIT);
+        if(tier<2)return;
+        forge.artifacts.bolt(p,mob,weapon,big,b.volley.heart,b.volley.sniper,e.getDamage());
+        if(tier>=3)forge.ascension.arrow(p,mob,big,tier);
+        if(!big&&tier>=3&&b.volley.charge==2)
+            emblem(p,mob.getLocation().add(0,mob.getHeight()+.48,0),"gate",10,tier>=4?1.04:.75,true);
         Location hit=mob.getLocation().add(0,mob.getHeight()*.55,0);
         run(p,1,1,a->{
             forge.rift.link(p,mob);
             if(big)forge.aegis.renew(p);
             discharge(p,hit,mob,big);
         });
-        if(big)run(p,14,1,k->{
+        if(big&&tier>=3)run(p,14,1,k->{
             if(!mob.isValid()||mob.getWorld()!=hit.getWorld()||mob.getLocation().distanceSquared(hit)>25||!mob.hasLineOfSight(hit))return;
             strike(p,mob,10);
-            if(!muted(p))lightning(p,mob.getLocation(),3.4);
+            if(!muted(p))Motion.sparks(mob.getEyeLocation(),new Vector(0,-1,0),3,false);
         });
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
@@ -480,6 +482,13 @@ final class Eclipse implements Listener {
         Bolt b=bolt(e.getEntity());
         if(b==null||b.volley.spent)return;
         b.volley.spent=true;
+        if(!muted(b.owner)&&e.getHitBlockFace()!=null){
+            Vector normal=e.getHitBlockFace().getDirection();
+            Location at=b.arrow.getLocation().add(normal.clone().multiply(.025));
+            at.getWorld().spawnParticle(Particle.BLOCK,at,6,.06,.06,.06,.04,e.getHitBlock().getBlockData());
+            if(b.volley.charge==0)Motion.sparks(at,normal,4,false);
+        }
+        if(b.volley.weapon.level()<2)return;
         Location at=e.getEntity().getLocation();
         run(b.owner,1,1,a->{
             if(b.arrow.isValid()&&b.arrow.isInBlock())discharge(b.owner,b.arrow.getLocation(),null,b.volley.charge==0);
@@ -490,18 +499,19 @@ final class Eclipse implements Listener {
         splash(p,hit,mob,big?5:3.5,big?16:8,big?6:2,true);
         if(muted(p))return;
         if(big)storm(p,hit);
-        else{
-            lightning(p,hit,2.7);
-            hit.getWorld().playSound(hit,Sound.BLOCK_AMETHYST_BLOCK_BREAK,.85f,1.3f);
-        }
+        else hit.getWorld().spawnParticle(Particle.ELECTRIC_SPARK,hit,3,.1,.1,.1,.04);
     }
 
     private void fly(Player p,Location start,Vector dir){
+        var weapon=Tempering.hand(p);
         final double speed=1.8;
         final int steps=10;
-        final Quaternionf basis=face(p);
         final Location pos=start.clone();
-        final ItemDisplay blade=!muted(p)?mesh(start.clone().add(dir.clone().multiply(1.5)),"solar_arc",steps+1,basis,2.7,.9):null;
+        final Quaternionf basis=face(p);
+        // Keep the travelling slash confined to the actual right-click projectile.
+        final ItemDisplay blade=muted(p)?null:mesh(start.clone().add(dir.clone().multiply(1.25)),
+                "solar_arc",steps+1,new Quaternionf(basis).rotateZ(.33f),2.3,1.05);
+        Vector side=new Vector(Math.cos(Math.toRadians(start.getYaw())),0,Math.sin(Math.toRadians(start.getYaw())));
         run(p,1,steps,new IntConsumer(){
             boolean done;
             @Override public void accept(int a){
@@ -514,47 +524,52 @@ final class Eclipse implements Listener {
                 var collision=w.rayTrace(pos,dir,speed,FluidCollisionMode.NEVER,true,.52,
                     e->e instanceof LivingEntity&&e!=p&&eligible.test(p,e));
                 double dist=collision==null?speed:collision.getHitPosition().distance(pos.toVector());
+                pos.add(dir.clone().multiply(dist));
+                if(blade!=null&&blade.isValid()){
+                    blade.teleport(pos.clone().setDirection(new Vector(0,0,1)));
+                    pose(blade,new Quaternionf(basis).rotateZ((float)(.33-.061*a)),2.65+.08*a,1.23);
+                }
                 if(!muted(p)){
-                    Vector side=new Vector(dir.getZ(),0,-dir.getX());
-                    for(double k=.1;k<=dist;k+=.2){
-                        double phi=(a*speed+k)*3.65;
-                        Location v=pos.clone().add(dir.clone().multiply(k));
-                        double r=.28;
-                        Fx.dot(v,0,0,0,CORE);
-                        Fx.dot(v,r*side.getX()*Math.sin(phi),r*Math.cos(phi),r*side.getZ()*Math.sin(phi),EMBER);
+                    for(int sign:new int[]{-1,1}){
+                        var edge=pos.clone().add(side.clone().multiply(sign*.86)).add(0,sign*(.33-.061*a),0);
+                        Motion.streak(edge,edge.clone().subtract(dir.clone().multiply(.72)),Motion.HONEY,3);
                     }
                 }
-                pos.add(dir.clone().multiply(dist));
-                if(blade!=null){
-                    blade.teleport(pos.clone().setDirection(new Vector(0,0,1)));
-                    pose(blade,new Quaternionf(basis).rotateZ((float)(.49-.1*a)),3.45+.13*a,1.74);
-                }
                 if(collision==null&&a<steps-1)return;
-                done=true;if(blade!=null)blade.remove();
+                done=true;
+                if(blade!=null)blade.remove();
                 LivingEntity primary=collision!=null&&collision.getHitEntity() instanceof LivingEntity m?m:null;
-                if(primary!=null&&strike(p,primary,22)){forge.rift.link(p,primary);forge.ascension.gain(p,14);}
+                double power=forge.artifacts.offer(p,weapon);
+                if(primary!=null&&strike(p,primary,22*power)){
+                    ignite(p,primary,60);
+                    forge.artifacts.echo(p,weapon,primary.getEyeLocation(),List.of(primary),22*power);
+                    forge.temper.hit(p,weapon,primary,WeaponRank.Task.TECHNIQUE);
+                    forge.rift.link(p,primary);
+                    if(weapon!=null&&weapon.level()>=5)forge.ascension.gain(p,14);
+                }
                 Location center=pos.clone().subtract(dir.clone().multiply(.11));
-                splash(p,center,primary,3.25,12,5,false);
+                splash(p,center,primary,3.25,12*power,5,false,40);
                 if(!muted(p)){
-                    cut(p,center,-1,4.2,9);
-                    w.spawnParticle(Particle.FLAME,center,28,.32,.44,.32,.16);
-                    w.playSound(center,Sound.ENTITY_GENERIC_EXPLODE,.52f,1.38f);
+                    Motion.sparks(center,dir.clone().multiply(-1),9,true);
+                    if(collision!=null&&collision.getHitBlock()!=null)
+                        w.spawnParticle(Particle.BLOCK,center,7,.13,.1,.13,.06,collision.getHitBlock().getBlockData());
+                    w.playSound(center,Sound.ENTITY_PLAYER_ATTACK_SWEEP,.47f,.7f);
                 }
             }
         });
     }
     private void splash(Player p,Location loc,Entity primary,double range,double damage,int limit,boolean electric){
+        splash(p,loc,primary,range,damage,limit,electric,0);
+    }
+    private void ignite(Player p,LivingEntity target,int ticks){
+        if(!target.isDead()&&eligible.test(p,target)&&target.getFireTicks()<ticks)target.setFireTicks(ticks);
+    }
+    private void splash(Player p,Location loc,Entity primary,double range,double damage,int limit,boolean electric,int burn){
         loc.getNearbyLivingEntities(range).stream().filter(m->m!=primary&&eligible.test(p,m)
                 &&m.getLocation().distanceSquared(loc)<=range*range&&m.hasLineOfSight(loc))
             .sorted(Comparator.comparingDouble(m->m.getLocation().distanceSquared(loc))).limit(limit).forEach(m->{
-                if(electric&&!muted(p)){
-                    Vector v=m.getEyeLocation().subtract(loc).toVector();
-                    for(int i=1;i<17;i++){
-                        double t=i/17.;
-                        Fx.dot(loc,v.getX()*t,v.getY()*t+.18*Math.sin(i*2),v.getZ()*t,i%2==0?Fx.ICE:Fx.UV);
-                    }
-                }
-                strike(p,m,damage);
+                if(electric&&!muted(p))arc(loc,m.getEyeLocation());
+                if(strike(p,m,damage)&&burn>0)ignite(p,m,burn);
             });
     }
     boolean strike(Player p,LivingEntity target,double damage){

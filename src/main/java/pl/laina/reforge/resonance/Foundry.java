@@ -92,13 +92,14 @@ final class Foundry implements Listener {
         if(p.teleport(to)){
             returns.putIfAbsent(p.getUniqueId(),origin);
             p.sendMessage("§6✦ Odlewnia Ciszy §7• Zbierz ekipę, potem §f/rezonans start§7. Wyjście §f/rezonans wyjdz");
-            p.sendMessage("§bPodążaj za złotymi strzałkami. Stój na polu do napisu UCIEKAJ.");
+            p.sendMessage("§bBoss • podążaj za strzałkami. Sparing • obaj wpiszcie /rezonans pvp.");
         }
     }
     List<Player> party(){
         return returns.keySet().stream().map(Bukkit::getPlayer).filter(Objects::nonNull).filter(p->p.isOnline()&&p.getWorld()==world&&!p.isDead()).toList();
     }
     void leave(Player p){
+        if(forge.duel.joined(p))forge.duel.end(null);
         Location origin=returns.remove(p.getUniqueId());bar.removePlayer(p);
         if(origin!=null&&p.getWorld()==world&&!p.teleport(origin))returns.put(p.getUniqueId(),origin);
         if(returns.isEmpty()||student==p)clear();
@@ -122,6 +123,7 @@ final class Foundry implements Listener {
         if(e.getLocation().getWorld()==world&&e.getSpawnReason()!=CreatureSpawnEvent.SpawnReason.CUSTOM)e.setCancelled(true);
     }
     void begin(Player p){
+        if(forge.duel.busy()){p.sendMessage("§cNajpierw zakończ PvP.");return;}
         if(running||student!=null)return;
         if(!returns.containsKey(p.getUniqueId()))enter(p);
         if(!returns.containsKey(p.getUniqueId())||party().isEmpty())return;
@@ -280,9 +282,13 @@ final class Foundry implements Listener {
     public void damage(EntityDamageEvent e){
         if(world==null||e.getEntity().getWorld()!=world)return;
         if(e.getEntity() instanceof Player p){
-            if(e.getDamageSource().getCausingEntity() instanceof Player){
-                e.setCancelled(true);
-            }else if(e.getFinalDamage()>=p.getHealth()){
+            if(e.getDamageSource().getCausingEntity() instanceof Player attacker&&!forge.duel.opponents(attacker,p)){
+                e.setCancelled(true);return;
+            }
+            if(e.getFinalDamage()>=p.getHealth()){
+                if(forge.duel.joined(p)){
+                    e.setCancelled(true);forge.duel.end(p);return;
+                }
                 e.setCancelled(true);
                 if(running)announce(p.getName()+" odpada z walki.");
                 else p.sendMessage("§6Odlewnia ochroniła Cię przed śmiercią.");
@@ -421,6 +427,7 @@ final class Foundry implements Listener {
         }
     }
     void trial(Player p,boolean magic){
+        if(forge.duel.busy()){p.sendMessage("§cNajpierw zakończ PvP.");return;}
         if(running||student!=null||returns.size()>1||!returns.isEmpty()&&!returns.containsKey(p.getUniqueId())){p.sendMessage("§cPotrzebna jest pusta sala.");return;}
         if(magic&&Relic.read(p.getInventory().getItemInMainHand())!=Relic.KOSTUR){
             p.sendMessage("§7Weź Kostur w główną rękę i wpisz /rezonans zapora.");return;}
