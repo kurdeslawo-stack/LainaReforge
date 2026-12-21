@@ -76,6 +76,56 @@ def install(put,ns):
         if abs(r-.71)<.013:return 'f9c054'
         if abs(r-.55-.12*sin(4*a))<.013:return 'b58afa'
         if abs(r-.84)+abs(sin(4*a))*.6<.11:return 'fff5b5'
+    def blade(x,y):
+        u,v=abs(x),y
+        if abs(v-.43)+u*.48<.08 and u<.81:return 'ffe6a4'
+        if abs(v-.46)+u*.48<.13 and u<.86:return 'fb5b19'
+        if abs(v-.45)+u*.53<.25:return 'fff29c' if u<.12 else 'ff8030'
+        if .44<v<.94 and u<.09:return 'ffab3d'
+        if -.97<v<.36:
+            w=min(.36,(v+.97)*.54)
+            if u<w:return 'fffdd9' if u<.048 or w-u<.041 else 'ff7116' if u>w*.55 else 'a41b26'
+            if abs(u-w-.06)<.016 and sin(23*v)>0:return 'ff9e26'
+    def lance(x,y):
+        u=abs(x)
+        if abs(y-.32)+u*.48<.18:return 'eaffff' if u<.14 else '32cfff'
+        if -.97<y<.93 and abs(x-.065*sin(17*y))<.055:return 'eaffff'
+        if abs(y+.43-.92*u)<.044 and u<.66:return 'b686ff'
+        if -.96<y<.67 and u<min((y+.96)*.72,.23):
+            return '41ddff' if u<.16 else '5659ff'
+        if .26<y<.91 and abs(u-(y-.2)*.89)<.04:return '5affff'
+    def eye(x,y):
+        u,v=abs(x),abs(y)
+        r=hypot(x*1.76,y)
+        w=.63*(1-u**1.25)
+        if abs(v-w)<.042:return 'f9d67d'
+        if abs(v-w-.09)<.024:return 'b437ff'
+        if v<w:
+            if u<.047*(1-v/.61):return 'fff3b3'
+            if u<.11*(1-v/.71):return '160622'
+            if .47<r<.51:return '74ffff'
+            if r<.47:return '65fff9' if sin(atan2(y,x*1.76)*22+r*5)>.74 else '7843ff'
+            return '170928'
+        if .82<r<.98 and cos(16*atan2(y,x*1.76))>.79:return 'f2af4b'
+    def soul(x,y):
+        t=(y+.98)/2
+        if not 0<t<1:return
+        v=x+.31*t*t*sin(9*t)
+        r=abs(v)/(.84*sqrt(t)*(1-t)**1.55+.01)
+        if r>1:return
+        if .09<t<.42 and r<.46:return 'fffaff'
+        return '92faff' if r<.6 else 'b36cff' if r<.85 else '5d22e3'
+    def ember(x,y):
+        h=(y+1)*.5
+        a=x+.16*h*sin(14*h+3*x)
+        r=abs(a)+h*.66+.1*sin(17*x+9*h)
+        if r<.74 and h<.995:return 'fffbd6' if r<.33 else 'ffb12b' if r<.49 else 'ff5216' if r<.62 else 'b61231'
+        if r<.93 and sin(14*h+21*x)>.68:return 'ff9321'
+    tile('soul_fire',soul)
+    tile('sun_pillar',ember)
+    tile('sun_blade',blade)
+    tile('ion_lance',lance)
+    tile('void_eye',eye)
     tile('rift_core',gravity)
     tile('rift_disc',glyph)
     tile('solar_arc',arc)
@@ -124,7 +174,7 @@ def sword(block,gem,grip,stage):
         block(x,y,.99,.99,1.67,5,0,45)
         block(x,y,.7,.7,1.73,12 if i<=stage else 1,0,45)
 
-def bow(block,gem,grip,armed):
+def bow(block,gem,grip,armed,draw=0):
     grip(-7,6)
     for i in range(3):block(0,.66,3.05-i*.81,12-i*.18,1.78+.12*i,[0,3,11][i])
     for s in (-1,1):
@@ -140,9 +190,16 @@ def bow(block,gem,grip,armed):
                 block(x,y,w,h,d,c,0,-s*22.5)
             if armed:block(x+1.71*s,y+h*.51+.95,.68,.68,1.13,13,0,45)
         gem(10*s,.48,1.68)
-        block(5*s,-1.62,10.8,.21,.23,11,-1.3,22.5*s)
+        # Move the string and nock together across the three pull stages.
+        drop=1+draw*5.2
+        block(5*s,.48-drop*.5,hypot(10,drop),.21,.23,11,1.42,atan2(drop,10)*180/pi*s)
         block(1.48*s,7.3,.51,3.2,1.2,12,0,-22.5*s)
     for z in (-1.42,1.42):gem(0,2.54,3.36,z)
-    if armed:
-        block(0,5,.36,13,1.26,13,2.1)
-        gem(0,11.46,1.93,2.1)
+    if draw>0:
+        tail=.48-drop
+        block(0,tail+6.6,.59,13.2,.64,0,2.15)
+        block(0,tail+6.6,.34,13.2,.74,12,2.15)
+        for side in (-1,1):
+            block(.39*side,tail+1.6,.44,2.3,.55,9,2.18,side*22.5)
+            block(.35*side,tail+12.6,.6,1.66,.9,11,2.18,side*22.5)
+        gem(0,tail+13.3,1.36,2.1)

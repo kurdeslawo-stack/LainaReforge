@@ -58,8 +58,8 @@ final class Rift implements Listener {
             event.setCancelled(true);pulse(p);
         }
     }
-    private record Aim(Location end,LivingEntity target){}
-    private Aim aim(Player p,int distance){
+    record Aim(Location end,LivingEntity target){}
+    Aim aim(Player p,int distance){
         Location start=p.getEyeLocation();
         Vector dir=start.getDirection();
         // Clamp the trace to already loaded terrain.
@@ -92,6 +92,8 @@ final class Rift implements Listener {
         Well w=new Well(p,hit.end,forge.tick,power,show?fx.riftMesh(p,hit.end,false):null,
                 show?fx.riftMesh(p,hit.end,true):null);
         wells.put(p.getUniqueId(),w);
+        forge.ascension.debris(p,hit.end,42,4);
+        forge.ascension.souls(p,hit.end);
         if(show)fx.beam(p,hit.end);
         hit.end.getWorld().playSound(hit.end,Sound.BLOCK_END_PORTAL_FRAME_FILL,1,.62f);
         Forge.hud(p,"✦ OSOBLIWOŚĆ • LPM detonuje • traf bronią, by wzmocnić");
@@ -116,7 +118,8 @@ final class Rift implements Listener {
         forge.cd(p,"lance",13);
         if(!forge.quiet.contains(p.getUniqueId()))forge.eclipse.beam(p,hit.end);
         p.getWorld().playSound(p.getLocation(),Sound.BLOCK_AMETHYST_BLOCK_CHIME,.94f,1.63f);
-        if(hit.target!=null)forge.eclipse.strike(p,hit.target,15);
+        if(hit.target!=null&&forge.eclipse.strike(p,hit.target,15))forge.ascension.gain(p,12);
+        forge.ascension.souls(p,hit.end);
     }
     private List<LivingEntity> targets(Well w){
         Location at=w.center;
@@ -138,7 +141,9 @@ final class Rift implements Listener {
                 remove(p);
                 double power=Balance.implosion(age,w.power)+(w.linked?12:0);
                 List<LivingEntity> victims=targets(w);
-                for(var m:victims)forge.eclipse.strike(p,m,power);
+                boolean connected=false;
+                for(var m:victims)connected|=forge.eclipse.strike(p,m,power);
+                if(connected)forge.ascension.gain(p,25);
                 forge.eclipse.collapse(p,at,w.linked);
                 if(!victims.isEmpty()&&Relic.read(p.getInventory().getLeggings())==Relic.NOGI)forge.boost(p);
                 Forge.hud(p,"✦ IMPLOZJA • "+victims.size()+" celów"+(w.linked?" • REAKCJA":""));
@@ -146,15 +151,8 @@ final class Rift implements Listener {
             }
             if(!forge.quiet.contains(p.getUniqueId()))
                 forge.eclipse.spiral(p,w.core,w.disc,at,age,w.linked);
-            if(age%4!=1)continue;
-            for(var mob:targets(w)){
-                if(mob instanceof Boss||mob.getScoreboardTags().contains("rezonans_boss")||
-                        mob.getScoreboardTags().contains(HollowKingMeleeEvent.CARRIER_TAG)||
-                        mob.isInsideVehicle()||!mob.getPassengers().isEmpty())continue;
-                Vector delta=at.toVector().subtract(mob.getLocation().toVector()).setY(0);
-                if(delta.lengthSquared()<.25)continue;
-                mob.setVelocity(delta.normalize().multiply(.38).setY(Math.clamp(mob.getVelocity().getY(),-.35,.05)));
-            }
+            if(age%2==1)forge.ascension.absorb(p,at,5);
+            if(age%4==1)for(var mob:targets(w))forge.ascension.gravity(mob,at,age);
         }
     }
 }

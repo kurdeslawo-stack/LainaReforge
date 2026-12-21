@@ -3,7 +3,30 @@
 Plugin do recyklingu przedmiotów na Lainie. Gracz oddaje zatwierdzone przedmioty u kowala, dostaje odłamki i wydaje je w sklepie. Osobny tryb testowy udostępnia zestaw Rezonansu, walkę z Odlewnikiem i totem Dług Śmierci.
 
 **Wersja do testów • Paper 26.3 • Java 25**  
-Pobierz `LainaReforge-26.3.zip` z zakładki **Releases** · [Mechaniki i sterowanie](forgepack/README.md) · [Panel wycen](INSTRUKCJA.md)
+[Pobierz pakiet testowy ZIP](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.2/LainaReforge-26.3.zip) · [Mechaniki i sterowanie](forgepack/README.md) · [Panel wycen](INSTRUKCJA.md)
+
+## Arsenał Rezonansu
+
+![Pożeracz Słońc zmienia fazę, Serce Burzy napina cięciwę, wokół Berła Osobliwości krążą dusze](docs/rezonans.gif)
+
+*Animowany podgląd modeli i shaderów z paczki. Układ efektów w walce zależy od położenia gracza i celu.*
+
+**Jeden pasek energii, trzy finały.** Trafiaj potwory, a przy 100% weź wybraną broń do głównej ręki, wyceluj i naciśnij **Shift + F**. Zmiana broni zachowuje energię. W trakcie ładowania możesz więc zacząć mieczem i skończyć kuszą.
+
+| Broń | Podstawowy atak | Przy 100% energii |
+| --- | --- | --- |
+| **Pożeracz Słońc** | Trzeci pełny cios przyzywa widmowego rycerza. PPM rozrywa ziemię linią ognia. | **Śmierć Słońca** · Po 1,6 s olbrzym tnie za 88 w promieniu 8 bloków. |
+| **Serce Burzy** | Przytrzymaj PPM, puść i kliknij ponownie. Strzały znaczą wrogów, co trzecia salwa po trafieniu wyzwala wyładowania. | **Gniew Niebios** · Sześć kusz oddaje łącznie 10 strzałów po 14 w ciągu 6 s. Traf kolejnego wroga, żeby zmienić cel. |
+| **Berło Osobliwości** | PPM otwiera wir, LPM przyspiesza wybuch. Zabici wrogowie zostawiają do pięciu dusz. | **Koniec Rzeczywistości** · Portal wciąga grupę, zrzuca włócznie i po 2,4 s wybucha za 76. Bossowie pozostają na miejscu. |
+
+Wartości podano przed redukcją obrażeń. [Zobacz też obracający się totem Dług Śmierci](docs/Dlug.webp).
+
+### Próba broni
+
+1. Po [uruchomieniu serwera](#pierwsze-uruchomienie) zostaw cztery wolne miejsca i wpisz `/rezonans bronie`, a potem `/rezonans proba`.
+2. Traf widmo trzema pełnymi ciosami. Sprawdź, czy rycerz powtórzył cięcie, a machanie w powietrzu nie podnosi energii.
+3. Przy 100% przełącz się na kuszę, wyceluj w żywy cel i wciśnij **Shift + F**. Przy kolejnych pełnych paskach powtórz próbę z mieczem i kosturem.
+4. Na grupie potworów otwórz wir kosturem i strzel z wcześniej naładowanej kuszy. Komunikat **REAKCJA** potwierdza premię 12 obrażeń do implozji.
 
 ## Pierwsze uruchomienie
 
@@ -15,7 +38,8 @@ Pobierz `LainaReforge-26.3.zip` z zakładki **Releases** · [Mechaniki i sterowa
 | Komenda | Co sprawdzić |
 | --- | --- |
 | `/reforge` i `/reforge sklep` | Recykler, saldo odłamków i oferty kowala |
-| `/rezonans set` | 13 przedmiotów, w tym miecz, kusza, berło, Egida i narzędzia |
+| `/rezonans bronie` | Miecz, kusza i kostur. Czwarty slot na 32 strzały. Przy 100% energii użyj Shift + F z wybraną bronią w dłoni. |
+| `/rezonans set` | 13 przedmiotów i przy wolnym miejscu 32 strzały. Przytrzymaj PPM, aby naciągnąć kuszę, a następnie kliknij PPM, aby wystrzelić |
 | `/rezonans proba` | Widmo do testów broni. Machanie w powietrzu nie powinno ładować miecza |
 | `/rezonans arena` i `/rezonans start` | Pola A, B i C, uniki przed młotem oraz walka z Odlewnikiem |
 | `/rezonans wyjdz` | Powrót z areny |

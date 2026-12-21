@@ -276,6 +276,7 @@ public final class Resonance implements Listener, TabExecutor {
 
         if(!attempt.full() || !eligible(player,target))return;
         if(forge!=null){
+            forge.ascension.melee(player,target,finish);
             forge.eclipse.confirmedSlash(player);
             forge.rift.link(player,target);
         }

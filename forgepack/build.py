@@ -115,10 +115,12 @@ def export(name,stage,kind):
     model={'textures':{'forge':ns+':item/forge','particle':ns+':item/forge'},'elements':els,'display':transforms,'gui_light':'front'}
     if kind=='debt':
         model['textures'].update(forge=ns+':item/debt',particle=ns+':item/debt',orbit=ns+':item/debt_orbit')
-        transforms['gui']=dict(rotation=[0,5,0],scale=[.94]*3)
+        transforms['gui']=dict(rotation=[0,5,0],translation=[0,.18,0],scale=[1.01]*3)
+        transforms['ground']=dict(scale=[.66]*3,translation=[0,5,0])
+        transforms['fixed']=dict(scale=[.94]*3,rotation=[0,180,0])
         for hand,sign in [('right',1),('left',-1)]:
-            transforms['firstperson_'+hand+'hand']=dict(rotation=[0,-14*sign,0],scale=[.4]*3,translation=[0,1.3,0])
-            transforms['thirdperson_'+hand+'hand']=dict(rotation=[0,0,0],scale=[.53]*3,translation=[0,3,0])
+            transforms['firstperson_'+hand+'hand']=dict(rotation=[0,-14*sign,0],scale=[.66]*3,translation=[.7*sign,1.1,0])
+            transforms['thirdperson_'+hand+'hand']=dict(rotation=[0,0,0],scale=[.86]*3,translation=[0,3,0])
     if kind in ('sword','bow'):
         texture='sun' if kind=='sword' else 'storm'
         model['textures']={'forge':ns+':item/'+texture,'particle':ns+':item/'+texture}
@@ -129,8 +131,23 @@ def export(name,stage,kind):
 for stage,name in enumerate(['ostrze_rezonansu','ostrze_rezonansu_naladowane','przelamanie']):
     els=[];eclipse.sword(block,gem,grip,stage);export(name,stage,'sword')
 els=[];staff();export('kostur',1,'staff')
-for state in range(2):
-    els=[];eclipse.bow(block,gem,grip,state);export('kotwica' if state else 'kusza',state,'bow')
+# Match the client's own charge states, including native handling of stored ammunition.
+def bow_part(name,draw):
+    global els
+    els=[]
+    loaded=draw==1
+    eclipse.bow(block,gem,grip,loaded,draw)
+    export(name,int(loaded),'bow')
+    return json.loads(files[f'assets/{ns}/items/{name}.json'])['model']
+idle=bow_part('kusza',0)
+pull=[bow_part('naciag_'+str(i),v) for i,v in enumerate((.18,.52,.82))]
+loaded=bow_part('kotwica',1)
+charge={'type':'minecraft:range_dispatch','property':'minecraft:crossbow/pull',
+        'fallback':pull[0],'entries':[{'threshold':.45,'model':pull[1]},{'threshold':.8,'model':pull[2]}]}
+selector={'type':'minecraft:select','property':'minecraft:charge_type','cases':[{'when':'arrow','model':loaded},{'when':'rocket','model':idle}],
+          'fallback':{'type':'minecraft:condition','property':'minecraft:using_item','on_true':charge,'on_false':idle}}
+for name in ('kusza','kotwica'):
+    put(f'assets/{ns}/items/{name}.json',{'hand_animation_on_swap':False,'model':selector})
 def workshop(name):
     if name=='nozyce':
         for s in (-1,1):
@@ -192,6 +209,34 @@ for sprite in ('debt_clock','debt_hand'):
     els=[];debt.dial(block,gem,sprite=='debt_hand');export(sprite,1,'armor')
 for piece in ('helm','pancerz','nogi','buty','wings'):
     els=[];egida.sculpt(piece,block,gem);export('egida_'+piece,1,'armor')
+# Floating series of articulated plates, crowned helm, fluted shoulders and ember core.
+els=[]
+block(0,0,9,7,5,0)
+block(0,6,5.6,5.8,5,1)
+for side in (-1,1):
+    for i in range(3):
+        block(side*(6.4+.46*i),1.2+1.4*i,4.9,1.8,5.6,2+i%2,0,-22.5*side)
+        block(side*(6.4+.46*i),1.7+1.4*i,5,.32,5.86,6,0,-22.5*side)
+        block(side*(1.55+i*.23),-2+1.34*i,4.3,1.1,5.5,3+i,0,side*22.5)
+        block(side*(2+i*1.35),-5.3-i*.76,1.18,5+i,2,8+i,0,-22.5*side)
+    block(side*6,-2,3,5,3.8,1,1)
+    block(side*5.7,-3.6,3.4,2.7,4.3,5,1)
+    block(side*3.1,8.5,1.15,5.7,1.8,6,0,-22.5*side)
+    block(side*4.6,11.3,.52,3.2,.9,12,0,-22.5*side)
+    for z in (-2.62,2.62):
+        block(side*1.38,6.1,2.72,.46,.55,13,z,side*22.5)
+        block(side*1.85,4.4,1.45,3.24,.62,4,z,side*22.5)
+        block(side*1.35,7.4,3.1,1.14,.86,6,z,side*22.5)
+for z in (-3,3):
+    gem(0,.1,3.4,z)
+    block(0,6.7,.48,5,1,11,z)
+    gem(0,8.8,1.5,z)
+export("sun_knight",1,"sword")
+els=[]
+block(0,0,8,7,6,1)
+block(0,1.7,8.3,.79,6.2,9,0,22.5)
+block(1,-1.7,6,.45,6.3,11,0,-22.5)
+export("rift_shard",1,"armor")
 for model in models.values():
     for el in model['elements']:
         assert all(-16<=a<b<=32 for a,b in zip(el['from'],el['to']))

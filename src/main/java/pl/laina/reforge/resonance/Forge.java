@@ -33,6 +33,7 @@ final class Forge implements Listener {
     final Map<UUID,Integer> landed=new HashMap<>();
     final Eclipse eclipse;
     final Rift rift;
+    final Ascension ascension;
     final Map<UUID,Integer> moves=new HashMap<>();
     final Map<UUID,Integer> rhythm=new HashMap<>();
 
@@ -41,6 +42,7 @@ final class Forge implements Listener {
     Forge(JavaPlugin plugin,java.util.function.BiPredicate<Player,Entity> eligible){
         eclipse=new Eclipse(this,eligible);
         rift=new Rift(this,eligible);
+        ascension=new Ascension(this,eligible);
         this.plugin=plugin;
         arena=new Foundry(this);
         debt=new DeathDebt(this,eligible);
@@ -48,16 +50,16 @@ final class Forge implements Listener {
     }
     void start(){
         for(Relic r:Relic.values())if(Relic.read(r.make())!=r)throw new IllegalStateException(r.name());
-        for(Listener listener:List.of(this,matrix,aegis,debt,arena,workshop,eclipse,rift))Bukkit.getPluginManager().registerEvents(listener,plugin);
+        for(Listener listener:List.of(this,matrix,aegis,debt,arena,workshop,eclipse,rift,ascension))Bukkit.getPluginManager().registerEvents(listener,plugin);
         Bukkit.getOnlinePlayers().forEach(debt::resume);
         Bukkit.getScheduler().runTaskTimer(plugin,this::update,1,1);
-        plugin.getLogger().info("RESONANCE_FORGE_READY gear=13 models=26 totem=DeathDebt weapons=Eclipse+Tempest+Rift shield=Aegis arena=Odlewnia");
+        plugin.getLogger().info("RESONANCE_FORGE_READY gear=13 models=36 ultimates=3 totem=DeathDebt weapons=Eclipse+Tempest+Rift shield=Aegis arena=Odlewnia");
     }
     void stop(){
 
         debt.stop();arena.reset();
         for(Player p:Bukkit.getOnlinePlayers())Fx.speed(p,"support",0);
-        rift.clear();eclipse.stop();
+        ascension.stop();rift.clear();eclipse.stop();
         aegis.stop();
     }
     static boolean tester(Player p){return p.hasPermission("lainareforge.admin");}
@@ -126,6 +128,10 @@ final class Forge implements Listener {
         });
     }
     @EventHandler public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof Menu)e.setCancelled(true);}
+    private void ammo(Player p){
+        if(p.getInventory().firstEmpty()>=0)p.getInventory().addItem(new ItemStack(Material.ARROW,32));
+        else p.sendMessage("§eBrak miejsca na strzały. Weź je z zapasów.");
+    }
     boolean command(Player p,String[] args){
         UUID id=p.getUniqueId();
         switch(args.length==0?"menu":args[0].toLowerCase(Locale.ROOT)){
@@ -141,11 +147,14 @@ final class Forge implements Listener {
                 p.sendMessage("§dKostur • PPM wir, LPM impuls lub detonacja, Shift + PPM zapora");
             }
             case "bronie" -> {
-                if(Arrays.stream(p.getInventory().getStorageContents()).filter(Objects::isNull).count()<2){
-                    p.sendMessage("§cZwolnij dwa miejsca w ekwipunku.");return true;
+                if(Arrays.stream(p.getInventory().getStorageContents()).filter(Objects::isNull).count()<3){
+                    p.sendMessage("§cPotrzebujesz 3 wolnych miejsc na bronie. Sam kostur odbierzesz przez /rezonans kostur.");return true;
                 }
-                p.getInventory().addItem(Relic.OSTRZE.make(),Relic.KUSZA.make());
-                p.sendMessage("§6Miecz • LPM lub fala pod PPM   §bKusza • PPM bez amunicji");
+                p.getInventory().addItem(Relic.OSTRZE.make(),Relic.KUSZA.make(),Relic.KOSTUR.make());
+                ammo(p);
+                p.sendMessage("§e✦ Trafiaj potwory • przy 100% kucnij i naciśnij F");
+                p.sendMessage("§6Miecz • LPM lub fala pod PPM   §bKusza • przytrzymaj PPM, potem PPM żeby strzelić");
+                p.sendMessage("§dKostur • PPM wir, LPM impuls lub detonacja, Shift + PPM zapora");
             }
             case "pokaz" -> {
                 if(cooling(p,"show"))return true;
@@ -161,6 +170,7 @@ final class Forge implements Listener {
                 if(Arrays.stream(p.getInventory().getStorageContents()).filter(Objects::isNull).count()<13){
                     p.sendMessage("§cPotrzebujesz 13 wolnych miejsc. Po jednej sztuce odbierzesz w /rezonans.");return true;}
                 for(Relic r:Relic.values())p.getInventory().addItem(r.make());
+                ammo(p);
                 p.sendMessage("§b✦ Zestaw wydany. §7/rezonans proba • /rezonans arena • /rezonans start");
             }
             case "efekty" -> {if(!quiet.add(id))quiet.remove(id);p.sendMessage("§bAura • "+(quiet.contains(id)?"wyłączona":"aktywna"));}
@@ -273,7 +283,7 @@ final class Forge implements Listener {
         if(tick%100==0)timers.values().removeIf(t->{t.values().removeIf(n->n<=tick);return t.isEmpty();});
         walls.removeIf(w->!w.update());
         eclipse.tick();
-        rift.tick();
+        rift.tick();ascension.tick();
         aegis.tick();debt.tick();
         for(Player p:Bukkit.getOnlinePlayers()){
             UUID id=p.getUniqueId();

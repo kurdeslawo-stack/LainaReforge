@@ -18,7 +18,7 @@ import net.kyori.adventure.text.format.*;
 
 public enum Relic {
     OSTRZE(Material.NETHERITE_SWORD,"Pożeracz Słońc","LPM • co trzeci celny cios wywołuje zaćmienie","PPM • fala 18 m • finał odnawia falę"),
-    KUSZA(Material.CROSSBOW,"Serce Burzy","PPM • strzelaj bez amunicji","Co trzeci strzał • burza i wtórne uderzenie"),
+    KUSZA(Material.CROSSBOW,"Serce Burzy","Przytrzymaj PPM • naciągnij z użyciem strzały","Co trzeci strzał • burza i wtórne uderzenie"),
     KOSTUR(Material.IRON_SWORD,"Berło Osobliwości","PPM • przyciągnij wrogów do wiru","LPM • impuls lub detonacja  |  Shift + PPM • zapora"),
     HELM(Material.NETHERITE_HELMET,"Hełm Nasłuchu","Nasłuch • ostrzega przed ciosem Odlewnika","Trafienie z dystansu • pokazuje HP wroga"),
     PANCERZ(Material.NETHERITE_CHESTPLATE,"Napierśnik Egidy","−60% od mobów • 6 HP na 6 s • co 12 s","Set • 10 HP i kontra • finały odnawiają osłonę"),
@@ -68,7 +68,7 @@ public enum Relic {
         ItemStack original=inv.getItem(slot);
         if(original==null||original.getType().isAir())return;
         Relic type=read(original);
-        if(original.getPersistentDataContainer().has(key("odlew_v5"))){
+        if(original.getPersistentDataContainer().has(key(type!=null&&type.ordinal()<3?"ultimate_v7":"odlew_v5"))){
             if(type!=null&&type.isArmor()&&original.getItemMeta().getEquippable().getSlot()!=type.type.getEquipmentSlot()){
                 ItemStack repaired=original.clone();
                 repaired.editMeta(type::applyEquipment);
@@ -115,7 +115,8 @@ public enum Relic {
                 case KOSTUR -> "void";
                 default -> "forge";
             }));
-            var marker=key("odlew_v5");
+            boolean oldWeapon=m.getPersistentDataContainer().has(key("odlew_v5"))||m.getPersistentDataContainer().has(key("burza_v6"));
+            var marker=key(ordinal()<3?"ultimate_v7":"odlew_v5");
             m.getPersistentDataContainer().set(marker,PersistentDataType.BYTE,(byte)1);
             if(ordinal()>=7){
                 if(oldTool)return;
@@ -152,9 +153,9 @@ public enum Relic {
                     "PPM • Fala   22 obrażeń   /   18 m   /   5 s",
                     "Zaćmienie natychmiast odnawia falę."};
                 case KUSZA -> new String[]{"KUSZA   ✦   BURZA","Kowal złapał piorun w stalową cięciwę.","Grzmot do dziś próbuje się uwolnić.",
-                    "PPM • Błyskawica   18 obrażeń   /   0,8 s",
+                    "Przytrzymaj PPM • naciągnij strzałę",
                     "Co trzeci strzał   34 + 10 po chwili",
-                    "Przeskakuje na pobliskie cele. Bez amunicji."};
+                    "PPM • strzel   /   18 obrażeń i łańcuch"};
                 default -> new String[]{"BERŁO   ✦   OSOBLIWOŚĆ","W jego rdzeniu zamknięto ciszę.","Nawet światło wpada do środka.",
                     "PPM • Wir   20–34 obrażeń   /   8 s",
                     "LPM • Impuls za 15 lub detonacja wiru",
@@ -165,7 +166,13 @@ public enum Relic {
             lines.add(line(story[2],0xbdb6cf));
             lines.add(line("◆ ━━━━━━━━━━━━━━━━━━━━━ ◆",accent));
             for(int i=3;i<story.length;i++)lines.add(line(story[i],i==3?0xffedce:0xb6d5e7));
-            if(previous!=null&&previous.size()>3)lines.addAll(previous.subList(3,previous.size()));
+            lines.add(line("Shift + F   ✦   "+switch(this){
+                case OSTRZE -> "Śmierć Słońca";
+                case KUSZA -> "Gniew Niebios";
+                default -> "Koniec Rzeczywistości";
+            }+"   /   100%",accent));
+            int header=oldWeapon?7:3;
+            if(previous!=null&&previous.size()>header)lines.addAll(previous.subList(header,previous.size()));
             m.lore(lines);
             m.setItemModel(model(this==KOSTUR?"kostur":this==OSTRZE?"ostrze_rezonansu":"kusza"));
             if(this==OSTRZE){

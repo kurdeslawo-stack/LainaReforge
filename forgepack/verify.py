@@ -1,6 +1,21 @@
 from build import *
 import re,moderngl as gl,numpy as np
 from PIL import Image
+# The charged model must be selected by the native component, even on legacy stacks.
+def verify_crossbow():
+    for key in ('kusza','kotwica'):
+        root=json.loads(files[f'assets/{ns}/items/{key}.json'])['model']
+        assert root['property']=='minecraft:charge_type'
+        loaded=next(c['model'] for c in root['cases'] if c['when']=='arrow')
+        use=root['fallback']
+        assert use['property']=='minecraft:using_item'
+        draw=use['on_true']
+        assert draw['property']=='minecraft:crossbow/pull'
+        stages=[use['on_false'],draw['fallback'],*(e['model'] for e in draw['entries']),loaded]
+        names=[s['model'].split('/')[-1] for s in stages]
+        assert len(set(names))==5 and all(n in models for n in names)
+        assert len(models[names[-1]]['elements'])>len(models[names[0]]['elements'])
+verify_crossbow()
 ctx=gl.create_standalone_context(require=330)
 print(ctx.info['GL_RENDERER'])
 with zipfile.ZipFile(client) as z:
