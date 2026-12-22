@@ -308,6 +308,7 @@ final class Foundry implements Listener {
         hp=Math.max(floor,hp-e.getFinalDamage());
         forge.debt.credit(p,before-hp);
         if(hp<=0){
+            forge.temper.victory(boss,p);
             for(Player q:party())if(credit.contains(q.getUniqueId())){
                 Forge.mark(q,"odlewnik","Po ostatnim uderzeniu");
                 if(flawless)Forge.mark(q,"bez_echa","Bez echa");

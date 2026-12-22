@@ -55,10 +55,27 @@ final class Forge implements Listener {
     }
     void start(){
         for(Relic r:Relic.values())if(Relic.read(r.make())!=r)throw new IllegalStateException(r.name());
+        for(var type:List.of(Relic.OSTRZE,Relic.KUSZA,Relic.KOSTUR)){
+            for(var path:List.of(WeaponRank.Path.HUNTER,WeaponRank.Path.REAPER)){
+                var probe=type.make();
+                Tempering.describe(probe,new WeaponRank(6,0,path));
+                Tempering.setXp(probe,1000);
+                var w=Tempering.read(probe);
+                if(w.mastery()!=100||!w.model(w.base(),false).equals(probe.getItemMeta().getItemModel()))
+                    throw new IllegalStateException("Mastery model "+type);
+                probe.editMeta(m->m.setItemModel(w.model(w.base(),true)));
+                var restored=ItemStack.deserializeBytes(probe.serializeAsBytes());
+                Ascension.cool(restored);
+                if(!w.equals(Tempering.read(restored))||!w.model(w.base(),false).equals(restored.getItemMeta().getItemModel()))
+                    throw new IllegalStateException("Mastery persistence "+type);
+                if(!w.model(w.base(),true).equals(probe.getItemMeta().getItemModel()))
+                    throw new IllegalStateException("Awakened model "+type);
+            }
+        }
         for(Listener listener:List.of(duel,this,matrix,aegis,debt,arena,workshop,eclipse,rift,ascension,temper))Bukkit.getPluginManager().registerEvents(listener,plugin);
         Bukkit.getOnlinePlayers().forEach(debt::resume);
         Bukkit.getScheduler().runTaskTimer(plugin,this::update,1,1);
-        plugin.getLogger().info("RESONANCE_FORGE_READY duel=true gear=13 models=55 runes=5 heart=true ultimates=3 ranks=6 totem=DeathDebt weapons=Eclipse+Tempest+Rift shield=Aegis arena=Odlewnia");
+        plugin.getLogger().info("RESONANCE_FORGE_READY duel=true gear=13 mastery=100 transformations=true runes=5 heart=true ultimates=3 ranks=6 totem=DeathDebt weapons=Eclipse+Tempest+Rift shield=Aegis arena=Odlewnia");
     }
     void stop(){
 
@@ -161,7 +178,13 @@ final class Forge implements Listener {
                 if(p.getInventory().firstEmpty()<0)p.sendMessage("§cZwolnij miejsce.");
                 else {p.getInventory().addItem(Artifacts.heart());p.sendMessage("§6Serce Odlewnika • druga ręka • poziom IV+");}
             }
-            case "ewolucje" -> {
+            case "nazwa" -> {if(tester(p))temper.rename(p,args);}
+            case "energia" -> {
+                if(tester(p)&&Tempering.level(p)>=5)ascension.gain(p,100);
+                else hud(p,"Weź broń V lub VI");
+            }
+            case "ewolucje","mistrzowie" -> {
+                if(!tester(p))return true;
                 if(Arrays.stream(p.getInventory().getStorageContents()).filter(Objects::isNull).count()<6){
                     p.sendMessage("§cZwolnij 6 miejsc.");return true;
                 }
@@ -169,12 +192,13 @@ final class Forge implements Listener {
                     for(var type:List.of(Relic.OSTRZE,Relic.KUSZA,Relic.KOSTUR)){
                         var item=type.make();
                         Tempering.describe(item,new WeaponRank(6,0,path));
+                        if(args[0].equalsIgnoreCase("mistrzowie"))Tempering.setXp(item,1000);
                         p.getInventory().addItem(item);
                     }
                 ammo(p);
                 p.sendMessage("§6Łowca • pierwsze trzy §dŻniwiarz • kolejne trzy §b/rezonans runy");
             }
-            case "ulepsz","misje","runy" -> temper.open(p);
+            case "ulepsz","misje","runy","mistrzostwo" -> temper.open(p);
             case "odlamki" -> temper.testPayment(p);
             case "bronie","pokazowe" -> {
                 if(Arrays.stream(p.getInventory().getStorageContents()).filter(Objects::isNull).count()<3){
@@ -293,6 +317,7 @@ final class Forge implements Listener {
                 hud(owner,"✦ Zapora  "+remaining+"/3  •  "+(until-tick)/20.+" s");
             }
             for(Arrow a:center.getNearbyEntitiesByType(Arrow.class,9)){
+                if(a.getShooter() instanceof LivingEntity shooter&&Ascension.protectedMob(shooter))continue;
                 if(!(a.getShooter() instanceof AbstractSkeleton)&&!(a.getShooter() instanceof Player enemy&&duel.opponents(owner,enemy))||a.isDead()||a.isOnGround())continue;
                 Vector offset=a.getLocation().subtract(center).toVector(),v=a.getVelocity();
                 double d=offset.dot(normal),speed=v.dot(normal);

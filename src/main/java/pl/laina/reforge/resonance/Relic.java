@@ -69,9 +69,10 @@ public enum Relic {
         if(original==null||original.getType().isAir())return;
         Relic type=read(original);
         if(original.getPersistentDataContainer().has(key(type!=null&&type.ordinal()<3?"ultimate_v7":"odlew_v5"))){
-            if(Tempering.weapon(type)&&!original.getPersistentDataContainer().has(key("mastery"))){
+            if(Tempering.weapon(type)&&!original.getPersistentDataContainer().has(Tempering.VERSION)){
                 var legacy=original.clone();
-                Tempering.describe(legacy,WeaponRank.LEGACY);
+                var old=Tempering.read(legacy);
+                if(old!=null)Tempering.describe(legacy,old.rank());
                 inv.setItem(slot,legacy);
             }
             if(type!=null&&type.isArmor()&&original.getItemMeta().getEquippable().getSlot()!=type.type.getEquipmentSlot()){
@@ -156,15 +157,15 @@ public enum Relic {
             String[] story=switch(this){
                 case OSTRZE -> new String[]{"MIECZ   ✦   ZAĆMIENIE","Gdy zgasł ostatni piec Odlewni,","na ostrzu wciąż wschodziło słońce.",
                     "LPM • Co trzeci pełny cios wywołuje zaćmienie",
-                    "PPM • Fala   22 obrażeń   /   18 m   /   5 s",
+                    "PPM • Fala   16 obrażeń   /   18 m   /   5 s",
                     "Zaćmienie natychmiast odnawia falę."};
                 case KUSZA -> new String[]{"KUSZA   ✦   BURZA","Kowal złapał piorun w stalową cięciwę.","Grzmot do dziś próbuje się uwolnić.",
                     "Przytrzymaj PPM • naciągnij strzałę",
-                    "Co trzeci strzał   34 + 10 po chwili",
-                    "PPM • strzel   /   18 obrażeń i łańcuch"};
+                    "Co trzeci strzał   21 + 5 od III poziomu",
+                    "PPM • strzel   /   13 obrażeń i łańcuch"};
                 default -> new String[]{"BERŁO   ✦   OSOBLIWOŚĆ","W jego rdzeniu zamknięto ciszę.","Nawet światło wpada do środka.",
-                    "PPM • Wir   20–34 obrażeń   /   8 s",
-                    "LPM • Impuls za 15 lub detonacja wiru",
+                    "PPM • Wir   14–28 obrażeń   /   8 s",
+                    "LPM • Impuls za 10 lub detonacja wiru",
                     "Shift + PPM • Zapora   /   Dłuższy wir bije mocniej."};
             };
             lines.add(line(story[0],accent));

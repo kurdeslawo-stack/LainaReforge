@@ -4,7 +4,7 @@ package pl.laina.reforge.resonance;
 record WeaponRank(int level, int points, Path path) {
     enum Path { NONE, HUNTER, REAPER }
     enum Task { HIT, COMBO, TECHNIQUE, HUNT, ULTIMATE, COMPLETE }
-    private static final int[] GOALS = {8, 4, 6, 10, 3, 0};
+    private static final int[] GOALS = {25, 30, 10, 3, 3, 0};
     private static final int[] COSTS = {32, 64, 128, 256, 512, 0};
 
     static final WeaponRank NEW = new WeaponRank(1, 0, Path.NONE);
@@ -17,6 +17,16 @@ record WeaponRank(int level, int points, Path path) {
         }
     }
 
+    static int migrate(int level,int old) {
+        int[] previous={8,4,6,10,3,0};
+        if(level<1||level>6||old<0||old>previous[level-1])throw new IllegalArgumentException();
+        if(old==0)return 0;
+        int goal=GOALS[level-1],before=previous[level-1];
+        return old==before?goal:Math.min(goal-1,(old*goal+before-1)/before);
+    }
+    static int sockets(int level){return level<3?0:level==3?1:2;}
+    static int mastery(int xp){return Math.clamp(xp/10,0,100);}
+    static int reward(int xp,boolean boss){return Math.min(1000,xp+(boss?10:1));}
     int goal() { return GOALS[level - 1]; }
     int price() { return COSTS[level - 1]; }
     Task task() { return Task.values()[level - 1]; }

@@ -1,6 +1,6 @@
 """Build the 26.3 overlay from the locally installed vanilla item pipeline."""
 from pathlib import Path
-import eclipse,egida,debt
+import eclipse,egida,debt,icons,copy
 import math,json,zipfile,sys,struct,zlib,os
 root=Path(__file__).resolve().parent
 client=Path(os.environ['APPDATA'])/'.minecraft/versions/26.3/26.3.jar'
@@ -86,13 +86,12 @@ def staff():
         block(4.5*s,8.4,.48,5.6,1.3,6,0,-22.5*s)
         block(5.62*s,11.45,.42,2.5,.65,11,0,-22.5*s)
         gem(6.7*s,9.3,1.16)
-        gem(2.4*s,13.6,.92)
         block(.74*s,-2,.25,7,.6,9,0,0)
     for i in range(16):
         t=i*math.tau/16
         block(3.55*math.cos(t),9.2+3.55*math.sin(t),1.49,.38,.55,7 if i%4==0 else 9,0,i*22.5%90-45)
-    for i in range(8):
-        t=i*math.pi/4
+    for i in range(4):
+        t=i*math.pi/2
         block(2.58*math.cos(t),9.2+2.58*math.sin(t),.48,.48,.68,11,0,45)
     gem(0,4.6,2.25);gem(0,14.66,1.6)
     for width,depth,ink in [(3.1,1,6),(2.8,1.32,11),(2.35,1.55,0),(1.4,1.8,9),(.78,2,12)]:
@@ -143,15 +142,16 @@ def bow_part(name,draw):
     global els
     els=[]
     loaded=draw==1
-    eclipse.bow(block,gem,grip,loaded,draw)
+    eclipse.bow(block,gem,grip,loaded,draw,rocket=name=="rakieta")
     export(name,int(loaded),'bow')
     return json.loads(files[f'assets/{ns}/items/{name}.json'])['model']
 idle=bow_part('kusza',0)
 pull=[bow_part('naciag_'+str(i),v) for i,v in enumerate((.18,.52,.82))]
 loaded=bow_part('kotwica',1)
+rocket=bow_part('rakieta',1)
 charge={'type':'minecraft:range_dispatch','property':'minecraft:crossbow/pull',
         'fallback':pull[0],'entries':[{'threshold':.45,'model':pull[1]},{'threshold':.8,'model':pull[2]}]}
-selector={'type':'minecraft:select','property':'minecraft:charge_type','cases':[{'when':'arrow','model':loaded},{'when':'rocket','model':idle}],
+selector={'type':'minecraft:select','property':'minecraft:charge_type','cases':[{'when':'arrow','model':loaded},{'when':'rocket','model':rocket}],
           'fallback':{'type':'minecraft:condition','property':'minecraft:using_item','on_true':charge,'on_false':idle}}
 for name in ('kusza','kotwica'):
     put(f'assets/{ns}/items/{name}.json',{'hand_animation_on_swap':False,'model':selector})
@@ -253,17 +253,17 @@ def crest(kind):
                 block(x,y,1.05,3.8,1.1,1,0,-45*side)
                 block(x,y,.58,3.55,1.32,10+i,0,-45*side)
                 gem(x+side*1.52,y+1.52,.83)
-            for i in range(3):gem(side*(5.9-.53*i),4.6+3*i,1.18-.17*i)
+            gem(side*5.9,4.6,1.18)
         elif kind=='bow':
-            for i in range(5):
+            for i in (0,2,4):
                 x=side*(4.4+i*1.61);y=5.45+i*.79
                 block(x,y,1.54,3.3,1.45,1,0,-45*side)
                 block(x,y,.85,3.12,1.68,9+i%4,0,-45*side)
                 block(x,y,.32,2.95,1.82,13,0,-45*side)
             gem(12.88*side,10.45,1.64)
         else:
-            for i in range(6):
-                a=math.pi*(i+1)/7
+            for i in (1,3,5):
+                a=math.pi*(i+1)/8
                 x=side*7.9*math.sin(a);y=9.1+7.9*math.cos(a)
                 gem(x,y,1.34+.42*(i%2))
                 block(x,y,2.58,.22,.38,11,0,45*side)
@@ -279,9 +279,10 @@ def awakened(node):
             return dict(node,model=node['model']+'_vi')
         return {k:awakened(v) for k,v in node.items()}
     return node
-for name in ('kusza','naciag_0','naciag_1','naciag_2','kotwica'):
-    els=list(models[name]['elements']);crest('bow');export(name+'_vi',int(name=='kotwica'),'bow')
-put(f'assets/{ns}/items/kusza_vi.json',{'hand_animation_on_swap':False,'model':awakened(selector)})
+for name in icons.BOWS:
+    els=list(models[name]['elements']);crest('bow');export(name+'_vi',int(name in ('kotwica','rakieta')),'bow')
+for key in ('kusza','kotwica'):
+    put(f'assets/{ns}/items/{key}_vi.json',{'hand_animation_on_swap':False,'model':awakened(selector)})
 # Obsidian reliquary, nested diamond and a split crown around a molten heart.
 els=[]
 for side in [-1,1]:
@@ -317,7 +318,97 @@ for original in list(models):
             block(x,y,1.32-.2*i,2.65,.91,1,0,side*22.5)
             block(x,y,.62-.09*i,2.45,1.05,9+i,0,side*22.5)
     export(original+'_reaper',0,kind)
-put(f'assets/{ns}/items/kusza_vi_reaper.json',files[f'assets/{ns}/items/kusza_vi.json'].replace(b'_vi"',b'_vi_reaper"'))
+for key in ('kusza','kotwica'):
+    put(f'assets/{ns}/items/{key}_vi_reaper.json',files[f'assets/{ns}/items/{key}_vi.json'].replace(b'_vi"',b'_vi_reaper"'))
+
+def retarget(node, suffix):
+    if isinstance(node,list):return [retarget(x,suffix) for x in node]
+    if not isinstance(node,dict):return node
+    if node.get("type")=="minecraft:model":return dict(node,model=node["model"]+suffix)
+    return {k:retarget(v,suffix) for k,v in node.items()}
+
+def shift(el,axis,distance):
+    for point in (el['from'],el['to'],el.get('rotation',{}).get('origin')):
+        if point is not None:point[axis]+=distance
+
+for tier in icons.TIERS:
+    if tier in icons.BASE:continue
+    base=next(t for t in reversed(icons.BASE) if tier.startswith(t))
+    for state in icons.STATES:
+        key=state+tier
+        model=copy.deepcopy(models[state+base])
+        els=model['elements']
+        if tier.startswith('_l'):
+            rank=int(tier[2])
+            for transform in model['display'].values():
+                transform['scale']=[s*(.7+.06*rank) for s in transform['scale']]
+            for el in els:
+                ink=int(el['faces']['north']['uv'][0])
+                if ink<8 or ink==13 and rank>=3:continue
+                shade=min(ink,rank+1) if ink<13-rank else ink
+                for face in el['faces'].values():
+                    face['uv']=[shade+.18,.25,shade+.82,15.75]
+                    if rank<3:face.pop('tintindex',None)
+        if '_m' in tier:
+            # Three faceted teeth distinguish a master even without shaders.
+            for s in (-1,1):
+                for i in range(3):
+                    x,y=((3.5+i*.88,-6+i*.74) if state in icons.SWORDS else
+                         (6+i*.96,6+i*1.35) if state=='kostur' else (8+i*1.58,-.8+i*.55))
+                    block(x*s,y,1.12,2.65,1.22,0,0,-s*45)
+                    block(x*s,y,.61,2.34,1.41,6,0,-s*45)
+                    gem((x+.85)*s,y+.85,.75)
+        if tier.endswith('_full'):
+            if state in icons.SWORDS:
+                # Fork the edge into twin rails around a suspended molten spine.
+                for el in list(els):
+                    y=(el['from'][1]+el['to'][1])/2-8
+                    if y<0 or abs((el['from'][0]+el['to'][0])/2-8)>3:continue
+                    if el['to'][2]-el['from'][2]>1.68:continue
+                    els.remove(el)
+                    for s in (-1,1):
+                        half=copy.deepcopy(el)
+                        for pt in [half['from'],half['to']]:
+                            pt[0]=8+s*(1.15+.56*(pt[0]-8)+.055*y)
+                        if s<0:half['from'][0],half['to'][0]=half['to'][0],half['from'][0]
+                        half.pop('rotation',None)
+                        els.append(half)
+                block(0,6.8,.66,16,.91,12)
+                for i in range(4):gem(0,1.4+i*3.6,1.35)
+            elif state=='kostur':
+                for el in els:
+                    x=(el['from'][0]+el['to'][0])/2-8
+                    y=(el['from'][1]+el['to'][1])/2-8
+                    if abs(x)<.01 and abs(y-9.2)<.01:
+                        for pt in [el['from'],el['to']]:
+                            pt[0]=8+(pt[0]-8)*1.58
+                            pt[1]=17.2+(pt[1]-17.2)*1.58
+                for s in (-1,1):
+                    block(7*s,10,.5,6,.73,11,0,-s*22.5)
+                    gem(8.35*s,13.4,1.65)
+            else:
+                for s in (-1,1):
+                    for i in range(5):
+                        block(s*(1.35+i*1.94),1.25+(i%2)*.72,2.22,.19,.22,12,2.05,s*(1 if i%2==0 else -1)*22.5)
+                    gem(10*s,1.4,1.36,2)
+        models[key]=model
+        put(f'assets/{ns}/models/item/{key}.json',model)
+        source=json.loads(files[f'assets/{ns}/items/{state+base}.json'])
+        put(f'assets/{ns}/items/{key}.json',retarget(source,tier[len(base):]))
+
+for tier in icons.TIERS:
+    for state in icons.STATES:
+        key=state+tier
+        put(f'assets/{ns}/textures/item/gui/{key}.png',icons.sprite(state,tier))
+        put(f'assets/{ns}/models/item/gui/{key}.json',{
+            'parent':'minecraft:item/generated','textures':{'layer0':f'{ns}:item/gui/{key}'}})
+        path=f'assets/{ns}/items/{key}.json'
+        item=json.loads(files[path])
+        original=item['model']
+        item['model']={'type':'minecraft:select','property':'minecraft:display_context',
+                       'cases':[{'when':'gui','model':icons.gui_tree(original)}],'fallback':original}
+        put(path,item)
+
 for model in models.values():
     for el in model['elements']:
         assert all(-16<=a<b<=32 for a,b in zip(el['from'],el['to']))

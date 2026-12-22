@@ -3,25 +3,25 @@
 Plugin do recyklingu przedmiotów na Lainie. Gracz oddaje zatwierdzone przedmioty u kowala, dostaje odłamki i wydaje je w sklepie. Osobny tryb testowy udostępnia zestaw Rezonansu, walkę z Odlewnikiem i totem Dług Śmierci.
 
 **Wersja do testów • Paper 26.3 • Java 25**  
-[Pobierz pakiet testowy ZIP](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.3/LainaReforge-26.3.zip) · [Mechaniki i sterowanie](forgepack/README.md) · [Panel wycen](INSTRUKCJA.md)
+[Pobierz pakiet testowy ZIP](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.4/LainaReforge-26.3.zip) · [Mechaniki i sterowanie](forgepack/README.md) · [Panel wycen](INSTRUKCJA.md)
 
-[Pokaz broni](#walka-w-minecrafcie) · [Pokaz zbroi i totemu](#egida-i-dług-śmierci)
+[Walka](#walka-w-minecrafcie) · [Modele i tekstury](#arsenał-rezonansu) · [Misje i mistrzostwo](docs/Misje-broni.md) · [Pokaz zbroi i totemu](#egida-i-dług-śmierci)
 
 ## Walka w Minecrafcie
 
-> Pokaz broni na V poziomie. Wpisz `/rezonans pokazowe`, a potem `/rezonans proba`. [Jak odblokować moce od I poziomu](docs/Misje-broni.md)
+**Łowca VI · mistrzostwo 100.** W filmie widać, jak każda broń zmienia wygląd przy pełnej energii. Własną próbę zacznij od `/rezonans mistrzowie`. Weź broń do ręki, wpisz `/rezonans energia`, wyceluj i użyj **Shift + F**.
 
-[![Nagranie z Minecrafta 26.3. Trzy ciosy mieczem, strzały z kuszy, wir kostura i trzy ataki specjalne](docs/walka.webp)](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.3/Rezonans-26.3.mp4)
+[![Walka w Minecraft Java 26.3. Pionowe cięcie, salwa kierowana celownikiem i ruchomy wir](docs/walka.webp)](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.4/Rezonans-26.3.mp4)
 
-[**Pobierz film w MP4**](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.3/Rezonans-26.3.mp4) · 36 s · 720p · polskie podpisy · bez dźwięku
+[**Pobierz film w MP4**](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.4/Rezonans-26.3.mp4) · 34 s · 720p · polskie podpisy · bez dźwięku
 
 | Od | Broń | Co zobaczysz |
 | --- | --- | --- |
-| 0:00 | Pożeracz Słońc | Trzeci cios, fala ognia i **Śmierć Słońca** od 0:07 |
-| 0:10 | Serce Burzy | Pieczęć po drugim trafieniu, piorun po trzecim strzale i **Gniew Niebios** od 0:19 |
-| 0:26 | Berło Osobliwości | Impuls, wir i **Koniec Rzeczywistości** od 0:31 |
+| 0:00 | Pożeracz Słońc | **Shift + PPM** przebija trzy cele. Ostrze odsłania rdzeń przed Śmiercią Słońca. |
+| 0:10 | Serce Burzy | Po trzech trafieniach kusza ładuje kolejny bełt. Podczas Gniewu Niebios celownik przenosi salwę między celami. |
+| 0:24 | Berło Osobliwości | Kucanie pozwala przesuwać wir. Przed finałem rośnie kryształ, a podczas implozji unoszą się odłamki skał. |
 
-Nagranie pochodzi z klienta Minecraft Java 26.3 połączonego z lokalnym serwerem Paper. Od 0:13 do 0:18 nagranie zwalnia do połowy prędkości, żeby pokazać pieczęć i uderzenie pioruna. Bot treningowy walczy z grupą pustynnych zombie. Na potrzeby pokazu skrypt uzupełnia energię przed każdym atakiem specjalnym. Podczas gry ładujesz ją trafieniami.
+Nagranie z klienta Minecraft Java 26.3 i osobnego serwera Paper. Skrypt steruje botem, ustawia cele i uzupełnia energię przed finałami. Ujęcie pionowej fali jest dwukrotnie zwolnione. W zwykłej walce energię zdobywasz trafieniami. [Balans, limity i wyniki testów](docs/Misje-broni.md#balans-broni).
 
 ## Egida i Dług Śmierci
 
@@ -42,17 +42,28 @@ Na lokalnym serwerze Paper skrypt steruje momentem i siłą ciosów pustynnego z
 
 ## Arsenał Rezonansu
 
-![Pożeracz Słońc zmienia fazę, Serce Burzy napina cięciwę, wokół Berła Osobliwości krążą dusze](docs/rezonans.gif)
+![Modele Łowcy VI przy mistrzostwie 100 i pełnej energii](docs/mistrzowie.png)
 
-*Animowany podgląd modeli i shaderów z paczki. Układ efektów w walce zależy od położenia gracza i celu.*
+*Render z paczki. Od lewej dwa warianty ostrza, berło, pusta kusza i kusza z bełtem. Przy 100% energii ostrze się rozdziela, rdzeń berła rośnie, a między ramionami kuszy pojawia się wyładowanie.*
+
+<details open>
+<summary><b>Tekstury ekwipunku 16 × 16</b> · poziomy i ewolucje</summary>
+
+Wiersze od góry pokazują poziom I, poziom V, Łowcę VI, Żniwiarza VI oraz Łowcę przy mistrzostwie 100 i pełnej energii. W kolumnach są oba warianty ostrza, berło i trzy stany kuszy. To zestawienie plików paczki, również wariantów niewykorzystywanych na danym poziomie.
+
+![Porównanie ikon miecza, berła i kuszy bez amunicji, z bełtem i z rakietą](docs/tekstury.png)
+
+</details>
+
+**Mistrzostwo odblokujesz na VI poziomie.** Każde 10 PD daje jeden poziom. Na 10 zmienia się kolor nazwy, na 25 ślad ataku, na 50 animacja dobycia, a na 75 efekt pokonania przeciwnika. Przy 100 dostajesz nowy model i możesz nazwać broń. Żaden z tych progów nie podnosi obrażeń.
 
 **Od poziomu V masz jeden pasek energii i trzy finały.** Trafiaj potwory, a przy 100% weź wybraną broń do głównej ręki, wyceluj i naciśnij **Shift + F**. Zmiana broni zachowuje energię. W trakcie ładowania możesz więc zacząć mieczem i skończyć kuszą.
 
 | Broń | Podstawowy atak | Przy 100% energii |
 | --- | --- | --- |
-| **Pożeracz Słońc** | Od IV poziomu trzeci pełny cios wywołuje dodatkowe cięcie. Od III poziomu PPM wysyła ostrze ognia. Trafienie podpala na 3 s, a fala wokół celu na 2 s. | **Śmierć Słońca** · Po 1,6 s cięcie zadaje 88 obrażeń w promieniu 8 bloków. |
-| **Serce Burzy** | Przytrzymaj PPM, puść i kliknij ponownie. Od II poziomu trzeci bełt wywołuje burzę, jeśli trafi. Od III trafienia nakładają pieczęcie. | **Gniew Niebios** · Salwa oddaje do 10 strzałów po 14 obrażeń w ciągu 6 s. Traf kolejnego wroga, żeby zmienić cel. |
-| **Berło Osobliwości** | PPM otwiera wir, LPM przyspiesza wybuch. Zabici wrogowie zostawiają do pięciu dusz. | **Koniec Rzeczywistości** · Wir przyciąga grupę, uderza pulsami i po 2,4 s wybucha za 76. Bossowie pozostają na miejscu. |
+| **Pożeracz Słońc** | Od IV poziomu trzeci pełny cios wywołuje dodatkowe cięcie. Od III poziomu PPM wysyła ostrze ognia, a Shift + PPM przebija do czterech celów. Trafienie podpala na 3 s, a fala wokół celu na 2 s. | **Śmierć Słońca** · Po 1,6 s cięcie zadaje 56 obrażeń w promieniu 8 bloków. |
+| **Serce Burzy** | Przytrzymaj PPM, puść i kliknij ponownie. Od II poziomu trzeci bełt wywołuje burzę, jeśli trafi. Od III bełt może raz odbić się od ściany. Trzy celne salwy ładują zwykłą strzałę. | **Gniew Niebios** · Salwa oddaje do 10 strzałów po 8 obrażeń w ciągu 6 s. Prowadź celownik na kolejnego wroga, żeby zmienić cel. |
+| **Berło Osobliwości** | PPM otwiera wir, LPM przyspiesza wybuch. Od III kucnij, by prowadzić wir. Shift + LPM uwalnia przechwyconą energię. Zabici wrogowie zostawiają do pięciu dusz. | **Koniec Rzeczywistości** · Wir przyciąga grupę, uderza pulsami i po 2,4 s wybucha za 40. Bossowie pozostają na miejscu. |
 
 Wartości podano przed redukcją obrażeń. [Zobacz też obracający się totem Dług Śmierci](docs/Dlug.webp).
 
@@ -61,7 +72,7 @@ Wartości podano przed redukcją obrażeń. [Zobacz też obracający się totem 
 1. Po [uruchomieniu serwera](#pierwsze-uruchomienie) zostaw cztery wolne miejsca i wpisz `/rezonans pokazowe`, a potem `/rezonans proba`.
 2. Traf widmo trzema pełnymi ciosami. Sprawdź, czy po trzecim trafieniu pojawia się dodatkowe cięcie, a machanie w powietrzu nie podnosi energii.
 3. Przy 100% przełącz się na kuszę, wyceluj w żywy cel i wciśnij **Shift + F**. Przy kolejnych pełnych paskach powtórz próbę z mieczem i kosturem.
-4. Na grupie potworów otwórz wir kosturem i strzel z wcześniej naładowanej kuszy. Komunikat **REAKCJA** potwierdza premię 12 obrażeń do implozji.
+4. Na grupie potworów otwórz wir kosturem i strzel z wcześniej naładowanej kuszy. Komunikat **REAKCJA** potwierdza premię 8 obrażeń do implozji.
 
 ## Pierwsze uruchomienie
 
@@ -74,6 +85,10 @@ Wartości podano przed redukcją obrażeń. [Zobacz też obracający się totem 
 | --- | --- |
 | `/reforge` i `/reforge sklep` | Recykler, saldo odłamków i oferty kowala |
 | `/rezonans bronie` | Trzy bronie I poziomu. [Misje i ulepszenia](docs/Misje-broni.md) |
+| `/rezonans mistrzowie` | Sześć broni VI o mistrzostwie 100. Zostaw miejsce na broń i strzały. |
+| `/rezonans energia` | Dodaj 100 energii broni V lub VI poza blokadą po finale. |
+| `/rezonans mistrzostwo` | Postęp trzymanej broni, próba kowala i runy |
+| `/rezonans nazwa <tekst>` | Własna nazwa przy mistrzostwie 100 |
 | `/rezonans pokazowe` | Trzy bronie V poziomu. Przy 100% energii użyj Shift + F. |
 | `/rezonans set` | 13 przedmiotów i przy wolnym miejscu 32 strzały. Przytrzymaj PPM, aby naciągnąć kuszę, a następnie kliknij PPM, aby wystrzelić |
 | `/rezonans proba` | Widmo do testów broni. Machanie w powietrzu nie powinno ładować miecza |

@@ -156,7 +156,7 @@ def sword(block,gem,grip,stage):
             block(s*(2.94+.9*i),-3.42+.5*i,.62,2.34,1.1,8+i,0,-s*45)
         block(s*3.1,-4.72,.89,2.72,1.09,5,0,s*45)
         block(s*3.1,-4.72,.43,2.93,1.21,11,0,s*45)
-        for i in range(stage+1):
+        for i in range(stage):
             x=s*(3.25+.55*stage-.12*i)+(.1*i if s>0 else 0)
             y=2.85+3.1*i
             block(x,y,1.05,2.26,1,8,0,-22.5*s)
@@ -174,7 +174,7 @@ def sword(block,gem,grip,stage):
         block(x,y,.99,.99,1.67,5,0,45)
         block(x,y,.7,.7,1.73,12 if i<=stage else 1,0,45)
 
-def bow(block,gem,grip,armed,draw=0):
+def bow(block,gem,grip,armed,draw=0,rocket=False):
     grip(-7,6)
     for i in range(3):block(0,.66,3.05-i*.81,12-i*.18,1.78+.12*i,[0,3,11][i])
     for s in (-1,1):
@@ -188,7 +188,6 @@ def bow(block,gem,grip,armed,draw=0):
             h=6.9-.94*i
             for w,d,c in [(1.84,1.15,0),(1.6,1.22,8),(1.03,1.3,10),(.45,1.4,12)]:
                 block(x,y,w,h,d,c,0,-s*22.5)
-            if armed:block(x+1.71*s,y+h*.51+.95,.68,.68,1.13,13,0,45)
         gem(10*s,.48,1.68)
         # Move the string and nock together across the three pull stages.
         drop=1+draw*5.2
@@ -197,6 +196,19 @@ def bow(block,gem,grip,armed,draw=0):
     for z in (-1.42,1.42):gem(0,2.54,3.36,z)
     if draw>0:
         tail=.48-drop
+        if armed:
+            z=2.4
+            block(0,tail+8,.94,16,.68,0,z)
+            block(0,tail+8,.48,16,.85,12,z)
+            if rocket:
+                for i in range(5):
+                    block(0,tail+12+i,1.85 if i<4 else 1,1,1.3,13 if i%2 else 9,z)
+                block(0,tail+17,1.45,1.45,1.4,9,z,45)
+            else:
+                for side in (-1,1):
+                    block(.56*side,tail+15.2,.72,2.7,1.23,13,z,side*22.5)
+                    block(.39*side,tail+1.6,.44,2.3,.96,9,z,side*22.5)
+            return
         block(0,tail+6.6,.59,13.2,.64,0,2.15)
         block(0,tail+6.6,.34,13.2,.74,12,2.15)
         for side in (-1,1):

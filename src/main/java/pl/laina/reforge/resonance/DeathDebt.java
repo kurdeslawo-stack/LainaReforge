@@ -109,11 +109,12 @@ public final class DeathDebt implements Listener {
     @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true)
     public void empower(EntityDamageByEntityEvent e){
         if(e.getDamageSource().getCausingEntity() instanceof Player p&&active(p)
+                &&!forge.eclipse.casting(p)
                 &&!hollow(e.getEntity())&&eligible.test(p,e.getEntity()))e.setDamage(e.getDamage()*1.5);
     }
     private boolean hollow(Entity mob){return mob.getScoreboardTags().contains(HollowKingMeleeEvent.CARRIER_TAG);}
     private boolean boss(Entity mob){
-        return mob==forge.arena.boss||hollow(mob)||mob instanceof Wither||mob instanceof EnderDragon||mob instanceof Warden;
+        return mob==forge.arena.boss||hollow(mob)||(mob instanceof LivingEntity living&&Ascension.boss(living));
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void vanillaBoss(EntityDamageByEntityEvent e){

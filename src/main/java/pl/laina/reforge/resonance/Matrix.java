@@ -69,7 +69,7 @@ final class Matrix implements Listener {
     }
     @EventHandler(priority=EventPriority.HIGH,ignoreCancelled=true)
     public void profiles(EntityDamageByEntityEvent e){
-        if(e.getDamager() instanceof Player p&&Forge.tester(p)&&(e.getEntity() instanceof Enemy||forge.duel.opponents(p,e.getEntity()))&&
+        if(e.getDamager() instanceof Player p&&!forge.eclipse.casting(p)&&Forge.tester(p)&&(e.getEntity() instanceof Enemy||forge.duel.opponents(p,e.getEntity()))&&
                 e.getCause()==EntityDamageEvent.DamageCause.ENTITY_ATTACK){
             int active=profile(p.getInventory().getItemInMainHand());
             double ratio=p.getHealth()/p.getAttribute(Attribute.MAX_HEALTH).getValue();

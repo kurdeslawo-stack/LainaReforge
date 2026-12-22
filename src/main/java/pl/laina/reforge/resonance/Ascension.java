@@ -20,7 +20,8 @@ final class Ascension implements Listener {
     private static final class Charge {
         final BossBar bar=Bukkit.createBossBar("Rezonans",BarColor.YELLOW,BarStyle.SEGMENTED_10);
         final Map<LivingEntity,Integer> marks=new LinkedHashMap<>();
-        int power,souls,until;
+        int power,souls,until,flames;
+        String blade;
         LivingEntity focus;
         final Set<LivingEntity> spreading=new HashSet<>();
     }
@@ -37,6 +38,7 @@ final class Ascension implements Listener {
     void reset(Player p){
         Charge c=states.remove(p);
         if(c!=null){c.bar.removeAll();}
+        cool(p.getInventory().getItemInMainHand());
         fx.interrupt(p);
     }
     void stop(){List.copyOf(states.keySet()).forEach(this::reset);}
@@ -64,6 +66,41 @@ final class Ascension implements Listener {
             &&m.getLocation().distanceSquared(l)<=radius*radius)
             .sorted(Comparator.comparingDouble(m->m.getLocation().distanceSquared(l))).limit(limit).toList();
     }
+    static void cool(org.bukkit.inventory.ItemStack item){
+        if(item==null||!item.hasItemMeta())return;
+        var model=item.getItemMeta().getItemModel();
+        if(model==null||!model.getKey().endsWith("_full"))return;
+        var w=Tempering.read(item);
+        if(w!=null)item.editMeta(meta->meta.setItemModel(w.model(w.base(),false)));
+    }
+    @EventHandler public void switchSlot(PlayerItemHeldEvent e){
+        if(e.getPreviousSlot()>=0)cool(e.getPlayer().getInventory().getItem(e.getPreviousSlot()));
+        cool(e.getPlayer().getInventory().getItem(e.getNewSlot()));
+    }
+    @EventHandler public void drop(PlayerDropItemEvent e){
+        var stack=e.getItemDrop().getItemStack();
+        if(Tempering.read(stack)!=null){cool(stack);e.getItemDrop().setItemStack(stack);}
+    }
+    @EventHandler public void inventory(org.bukkit.event.inventory.InventoryClickEvent e){
+        if(e.getWhoClicked() instanceof Player p&&states.containsKey(p))cool(p.getInventory().getItemInMainHand());
+    }
+    @EventHandler public void swapModels(PlayerSwapHandItemsEvent e){
+        cool(e.getMainHandItem());cool(e.getOffHandItem());
+    }
+    @EventHandler public void join(PlayerJoinEvent e){
+        for(var item:e.getPlayer().getInventory().getContents())cool(item);
+    }
+    private void awaken(Player p,Tempering.Weapon w){
+        var stack=p.getInventory().getItemInMainHand();
+        var key=w.model(w.base(),true);
+        if(!key.equals(stack.getItemMeta().getItemModel()))stack.editMeta(m->m.setItemModel(key));
+        if(w.type()==Relic.KUSZA&&show(p)&&f.tick%8==0){
+            Location eye=p.getEyeLocation();
+            Vector side=new Vector(Math.cos(Math.toRadians(eye.getYaw())),0,Math.sin(Math.toRadians(eye.getYaw()))).multiply(.34);
+            Location center=eye.clone().add(eye.getDirection().multiply(.97)).subtract(0,.29,0);
+            fx.arc(center.clone().subtract(side),center.clone().add(side));
+        }
+    }
     void tick(){
         if(f.tick%4!=0)return;
         for(Player p:List.copyOf(states.keySet())){
@@ -79,6 +116,8 @@ final class Ascension implements Listener {
             var item=Tempering.hand(p);
             if(item==null||!item.has(Rune.OVERLOAD))c.power=Math.min(c.power,100);
             boolean full=c.power>=100;
+            if(full&&level>=5)awaken(p,item);
+            else cool(p.getInventory().getItemInMainHand());
             c.bar.setColor(r==Relic.OSTRZE?BarColor.YELLOW:r==Relic.KUSZA?BarColor.BLUE:BarColor.PURPLE);
             c.bar.setProgress(Math.min(1,c.power/100.));
             String label=name(r)+"  •  "+(full?c.power+"% ✦ SHIFT + F":c.power+"%")+(r==Relic.KOSTUR?"  •  Dusze "+c.souls+"/5":"");
@@ -107,6 +146,7 @@ final class Ascension implements Listener {
         if(r==Relic.KUSZA&&aim.target()==null&&(!valid(p,c.focus)||!p.hasLineOfSight(c.focus))
                 &&around(p,l,9,1).isEmpty()){Forge.hud(p,"Wyceluj w potwora");return;}
         double multiplier=weapon.has(Rune.OVERLOAD)?Rune.scale(c.power):1;
+        cool(p.getInventory().getItemInMainHand());
         c.power=0;c.until=f.tick+(r==Relic.KUSZA?120:50);
         Forge.hud(p,"✦  "+name(r).toUpperCase(Locale.ROOT)+"  ✦");
         var cast=new Cast(weapon,multiplier);
@@ -118,36 +158,70 @@ final class Ascension implements Listener {
             battery(p,c,l,cast);
         }else abyss(p,l,cast);
     }
-    private static boolean boss(LivingEntity m){
-        return m instanceof Boss||m.getScoreboardTags().contains("rezonans_boss")
+    static boolean protectedMob(LivingEntity m){
+        return !(m instanceof Player)&&(boss(m)||m.getAttribute(Attribute.MAX_HEALTH).getValue()>=200);
+    }
+    static boolean boss(LivingEntity m){
+        return m instanceof Boss||m instanceof Warden||m instanceof ElderGuardian||m instanceof Illusioner||m.getScoreboardTags().contains("rezonans_boss")
             ||m.getScoreboardTags().contains(HollowKingMeleeEvent.CARRIER_TAG);
     }
     void melee(Player p,Entity victim,boolean finisher){
 
         if(!(victim instanceof LivingEntity m))return;
+        Charge state=states.get(p);
+        var weapon=Tempering.hand(p);
+        if(state!=null&&state.flames>f.tick&&weapon!=null&&weapon.id().equals(state.blade)){
+            Location edge=p.getEyeLocation();
+            Vector forward=edge.getDirection();
+            fx.run(p,1,1,a->{
+                Location tip=edge.clone().add(forward.clone().multiply(2.6));
+                if(show(p)){fx.cut(p,tip,1,1.55);Motion.sparks(tip,forward,5,true);}
+                for(var nearby:around(p,tip,2,4)){
+                    if(nearby==m||!p.hasLineOfSight(nearby))continue;
+                    if(fx.strike(p,nearby,5))nearby.setFireTicks(Math.max(nearby.getFireTicks(),30));
+                }
+                if(valid(p,m))m.setFireTicks(Math.max(m.getFireTicks(),30));
+            });
+        }
         if(finisher)cleave(p,m.getLocation().add(0,1,0),null);
         fx.run(p,1,1,a->{
-            if(!valid(p,m)||m.getHealth()>=.15*m.getAttribute(Attribute.MAX_HEALTH).getValue()
+            if(!valid(p,m)||m instanceof Player||protectedMob(m)||m.getHealth()>=.15*m.getAttribute(Attribute.MAX_HEALTH).getValue()
                     ||!f.ready(p,"execution"))return;
             f.cd(p,"execution",80);
             if(show(p))fx.cut(p,m.getEyeLocation(),-1,1.35);
             fx.run(p,11,1,t->{
-                if(!valid(p,m)||!p.hasLineOfSight(m)||m.getHealth()>=.15*m.getAttribute(Attribute.MAX_HEALTH).getValue())return;
-                fx.strike(p,m,boss(m)||m.getAttribute(Attribute.MAX_HEALTH).getValue()>=150?18:Math.min(96,m.getHealth()*4+10));
+                if(!valid(p,m)||protectedMob(m)||!p.hasLineOfSight(m)||m.getHealth()>=.15*m.getAttribute(Attribute.MAX_HEALTH).getValue())return;
+                fx.strike(p,m,m.getAttribute(Attribute.MAX_HEALTH).getValue()>=150?18:Math.min(96,m.getHealth()*4+10));
             });
         });
     }
     private final class Cast {
         final Tempering.Weapon weapon;
+        final Map<UUID,Double> spent=new HashMap<>();
         boolean credited;
         final double multiplier;
         Cast(Tempering.Weapon weapon,double multiplier){this.weapon=weapon;this.multiplier=multiplier;}
         boolean wide(){return weapon.rank().path()==WeaponRank.Path.REAPER;}
         void hit(Player p,LivingEntity target,double damage){
-            if(!fx.strike(p,target,weapon.rank().ultimate(damage*multiplier,boss(target))))return;
-            if(!credited&&target.getScoreboardTags().stream().noneMatch(tag->tag.startsWith("rytm_"))){
-                f.temper.credit(p,weapon,WeaponRank.Task.ULTIMATE,target);
-                credited=true;
+            boolean raid=protectedMob(target);
+            boolean duel=target instanceof Player;
+            double factor=duel?1:boss(target)?weapon.rank().ultimate(multiplier,true):
+                    raid?multiplier:weapon.rank().ultimate(multiplier,false);
+            double cap=Balance.allowance(duel,raid,target.getAttribute(Attribute.MAX_HEALTH).getValue(),factor);
+            UUID id=target.getUniqueId();
+            double used=spent.getOrDefault(id,0.);
+            // Spread the allowance across the attack so a volley still needs line of sight.
+            double total=switch(weapon.type()){
+                case KUSZA -> 80;
+                case KOSTUR -> 60;
+                default -> 56;
+            };
+            double amount=Math.min(cap-used,damage*Math.min(factor,cap/total));
+            if(amount<=0||!fx.abilityDamage(p,target,amount))return;
+            spent.put(id,used+amount);
+            if(weapon.level()==6)f.temper.hit(p,weapon,target,WeaponRank.Task.COMPLETE);
+            if(!credited&&weapon.level()==5&&target.getScoreboardTags().stream().noneMatch(tag->tag.startsWith("rytm_"))){
+                credited=f.temper.trial(p,weapon,target);
             }
         }
     }
@@ -166,13 +240,18 @@ final class Ascension implements Listener {
                 if(ult)fx.finishCue(p,l,cast.weapon);
                 l.getWorld().playSound(l,Sound.ENTITY_PLAYER_ATTACK_SWEEP,ult?.86f:.32f,ult?.57f:1.35f);
             }
+            if(ult&&states.get(p)!=null){
+                states.get(p).flames=f.tick+100;
+                states.get(p).blade=cast.weapon.id();
+                Forge.hud(p,"Rozżarzone cięcia • 5 s");
+            }
             for(var m:around(p,l,radius,ult?12:4)){
-                if(ult)cast.hit(p,m,88);else fx.strike(p,m,12);
+                if(ult)cast.hit(p,m,56);else fx.strike(p,m,6);
             }
         });
     }
     void fissure(Player p,Location eye,Vector dir){
-        boolean powered=Tempering.level(p)>=5;
+
         Set<UUID> hit=new HashSet<>();
         for(int i=1;i<=8;i++){
             Location pt=eye.clone().add(dir.clone().multiply(2.2*i));
@@ -186,7 +265,7 @@ final class Ascension implements Listener {
                     Motion.chips(base.clone().subtract(0,.1,0),4);
                     Motion.sparks(base,dir,4,true);
                 }
-                for(var m:around(p,base,2,5))if(hit.add(m.getUniqueId())&&fx.strike(p,m,9)&&powered)gain(p,3);
+                for(var m:around(p,base,2,5))if(hit.add(m.getUniqueId()))fx.strike(p,m,5);
             });
         }
     }
@@ -195,22 +274,22 @@ final class Ascension implements Listener {
         c.marks.put(m,f.tick+160);
     }
     void arrow(Player p,LivingEntity m,boolean big,int tier){
-        if(tier>=5)gain(p,20);
+        if(tier>=5)gain(p,14);
         Charge c=states.computeIfAbsent(p,k->new Charge());
         if(tier>=4)c.spreading.add(m);else c.spreading.remove(m);
         c.focus=m;mark(c,m);
         if(!big)return;
         Location source=m.getEyeLocation();
         var volley=List.copyOf(c.marks.keySet());
-        c.marks.clear();
+        c.marks.clear();c.spreading.clear();
         fx.run(p,26,1,a->{
             var damaged=new HashSet<LivingEntity>();
             for(var target:volley){
                 if(!valid(p,target)||!p.hasLineOfSight(target))continue;
                 Location l=target.getEyeLocation();
                 if(show(p))fx.arc(source,l);
-                if(damaged.add(target))fx.strike(p,target,17);
-                for(var other:around(p,l,3,4))if(!volley.contains(other)&&damaged.add(other))fx.strike(p,other,9);
+                if(damaged.add(target))fx.strike(p,target,7);
+                for(var other:around(p,l,3,4))if(!volley.contains(other)&&damaged.add(other))fx.strike(p,other,5);
             }
         });
     }
@@ -237,6 +316,10 @@ final class Ascension implements Listener {
     private void battery(Player p,Charge c,Location l,Cast cast){
         fx.run(p,0,120,a->{
             if(a%2!=0||!active(p))return;
+            if(a%12==6&&held(p)==Relic.KUSZA){
+                var sight=f.rift.aim(p,32);
+                if(sight!=null&&sight.target()!=null)c.focus=sight.target();
+            }
             if(!valid(p,c.focus)||!p.hasLineOfSight(c.focus)){
                 c.focus=null;
                 if(a%10==0&&l.isChunkLoaded())c.focus=around(p,l,10,10).stream().filter(p::hasLineOfSight).findFirst().orElse(null);
@@ -256,10 +339,10 @@ final class Ascension implements Listener {
                 }
                 p.getWorld().playSound(eye,Sound.ITEM_CROSSBOW_SHOOT,.38f,1.15f+(a/12%3)*.06f);
             }
-            cast.hit(p,target,14);
+            cast.hit(p,target,8);
             if(cast.wide())around(p,end,4,3).stream().filter(n->n!=target).findFirst().ifPresent(n->{
                 if(show(p))fx.arc(end,n.getEyeLocation());
-                cast.hit(p,n,7);
+                cast.hit(p,n,4);
             });
         });
     }
@@ -292,7 +375,7 @@ final class Ascension implements Listener {
         int absorbed=0;
         for(Entity e:l.getWorld().getNearbyEntities(l,radius,radius,radius)){
             if(e instanceof AbstractArrow arrow&&!arrow.isInBlock()&&arrow.getShooter() instanceof LivingEntity shooter
-                    &&valid(p,shooter)&&arrow.getLocation().distanceSquared(l)<=radius*radius&&unblocked(l,arrow.getLocation())){
+                    &&!protectedMob(shooter)&&valid(p,shooter)&&arrow.getLocation().distanceSquared(l)<=radius*radius&&unblocked(l,arrow.getLocation())){
                 if(show(p))arc(arrow.getLocation(),l);
                 arrow.remove();absorbed++;
             }
@@ -300,7 +383,7 @@ final class Ascension implements Listener {
         return absorbed;
     }
     private boolean movable(LivingEntity m){
-        return !boss(m)&&!m.isInsideVehicle()&&m.getPassengers().isEmpty();
+        return !protectedMob(m)&&!m.isInsideVehicle()&&m.getPassengers().isEmpty();
     }
     void gravity(LivingEntity m,Location l,int age){
         if(!movable(m))return;
@@ -310,6 +393,7 @@ final class Ascension implements Listener {
     }
     private void abyss(Player p,Location l,Cast cast){
         fx.emblem(p,l,"rift_core",48,1.72,false);
+        if(show(p))fx.debris(p,l);
         fx.run(p,0,49,a->{
             if(!l.isChunkLoaded()||a%2!=0)return;
             var mobs=around(p,l,cast.wide()?11:9,12);
@@ -318,7 +402,7 @@ final class Ascension implements Listener {
             if(a==48){
                 fx.finishCue(p,l,cast.weapon);
                 fx.collapse(p,l,false);
-                for(var m:mobs)cast.hit(p,m,76);
+                for(var m:mobs)cast.hit(p,m,40);
                 return;
             }
             if(a%4==0){
@@ -334,7 +418,7 @@ final class Ascension implements Listener {
                 Location from=m.getEyeLocation();
                 fx.run(p,0,8,k->{
                     if(show(p))Fx.dot(from,(l.getX()-from.getX())*k/7.,(l.getY()-from.getY())*k/7.,(l.getZ()-from.getZ())*k/7.,Eclipse.MIST);
-                    if(k==7&&valid(p,m)&&m.hasLineOfSight(l)&&m.getLocation().distanceSquared(l)<(cast.wide()?121:81))cast.hit(p,m,13);
+                    if(k==7&&valid(p,m)&&m.hasLineOfSight(l)&&m.getLocation().distanceSquared(l)<(cast.wide()?121:81))cast.hit(p,m,4);
                 });
             }
         });

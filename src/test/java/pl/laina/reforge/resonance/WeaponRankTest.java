@@ -26,7 +26,7 @@ class WeaponRankTest {
         assertSame(w,w.credit(Task.COMPLETE));
     }
     @Test void requireOnePermanentSpecializationOnlyOnLastStep(){
-        assertThrows(IllegalArgumentException.class,()->new WeaponRank(1,8,Path.NONE).advance(Path.HUNTER));
+        assertThrows(IllegalArgumentException.class,()->new WeaponRank(1,25,Path.NONE).advance(Path.HUNTER));
         var last=new WeaponRank(5,3,Path.NONE);
         assertThrows(IllegalArgumentException.class,()->last.advance(Path.NONE));
         var hunter=last.advance(Path.HUNTER);
@@ -37,10 +37,27 @@ class WeaponRankTest {
         assertEquals(101.2,reaper.ultimate(88,false),.001);
         assertThrows(IllegalStateException.class,()->hunter.advance(Path.REAPER));
     }
+    @Test void migrateWithoutSkippingOrLosingFinishedMissions(){
+        int[] old={8,4,6,10,3};
+        for(int i=1;i<=5;i++){
+            int goal=new WeaponRank(i,0,Path.NONE).goal();
+            assertEquals(goal,migrate(i,old[i-1]));
+            for(int n=0;n<old[i-1];n++)assertTrue(migrate(i,n)<goal);
+        }
+        assertEquals(0,migrate(6,0));
+        assertThrows(IllegalArgumentException.class,()->migrate(4,11));
+    }
+    @Test void cosmeticMasteryAndSockets(){
+        assertEquals(0,sockets(2));assertEquals(1,sockets(3));assertEquals(2,sockets(4));
+        assertEquals(10,mastery(reward(99,false)));
+        assertEquals(1000,reward(997,true));
+        assertEquals(100,mastery(1001));
+        assertEquals(1,mastery(reward(0,true)));
+    }
     @Test void rejectCorruptRecords(){
         assertThrows(IllegalArgumentException.class,()->new WeaponRank(0,0,Path.NONE));
         assertThrows(IllegalArgumentException.class,()->new WeaponRank(7,0,Path.NONE));
-        assertThrows(IllegalArgumentException.class,()->new WeaponRank(1,9,Path.NONE));
+        assertThrows(IllegalArgumentException.class,()->new WeaponRank(1,26,Path.NONE));
         assertThrows(IllegalArgumentException.class,()->new WeaponRank(5,-1,Path.NONE));
     }
     @Test void existingWeaponsKeepUltimateButDoNotSkipTheFinalMission(){

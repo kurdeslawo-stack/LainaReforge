@@ -128,7 +128,7 @@ final class Artifacts {
                     fx.cut(p,l,side,1.85);
                     p.getWorld().playSound(l,Sound.ENTITY_PLAYER_ATTACK_SWEEP,.8f,1.35f);
                 }
-                fx.strike(p,m,copy*.4);
+                fx.strike(p,m,Math.min(6,copy*.4));
             });
         }
     }
@@ -158,7 +158,7 @@ final class Artifacts {
                 if(show(p))fx.lightning(p,hit,3.5);
                 for(var enemy:around(p,hit,6)){
                     if(show(p))fx.arc(hit,enemy.getEyeLocation());
-                    fx.strike(p,enemy,9);
+                    fx.strike(p,enemy,5);
                 }
             });
         }
@@ -179,7 +179,7 @@ final class Artifacts {
         if(n==3)fx.run(p,12,1,t->{
             if(!valid(p,m))return;
             if(show(p))fx.lightning(p,m.getLocation(),2.4);
-            fx.strike(p,m,30);
+            fx.strike(p,m,12);
         });
     }
     void ray(Player p,Weapon w){
@@ -196,7 +196,7 @@ final class Artifacts {
                 if(show(p)){
                     if(t>0)fx.beam(p,aim.end());
                 }
-                if(t%10==0&&t>0&&aim.target()!=null)fx.strike(p,aim.target(),11);
+                if(t%10==0&&t>0&&aim.target()!=null)fx.strike(p,aim.target(),6);
             }
         });
     }

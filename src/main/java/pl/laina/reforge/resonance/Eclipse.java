@@ -134,6 +134,25 @@ final class Eclipse implements Listener {
             pose(d,new Quaternionf(tilt).rotateZ((float)(t*.046)),size,size);
         });
     }
+    void debris(Player p,Location center){
+        for(int i=0;i<8&&displays.size()<88;i++){
+            double angle=i*Math.PI/4;
+            Location base=center.clone().add(Math.cos(angle)*3,-.6,Math.sin(angle)*3);
+            if(!base.isChunkLoaded()||!base.getBlock().isPassable())continue;
+            var rock=base.getWorld().spawn(base,BlockDisplay.class,d->{
+                d.setBlock(Material.DEEPSLATE.createBlockData());
+                d.setPersistent(false);d.addScoreboardTag("laina_eclipse_fx");d.setTeleportDuration(3);
+                var pose=d.getTransformation();pose.getScale().set(.19f+(float)Math.abs(Math.sin(angle))*.16f);
+                pose.getLeftRotation().rotateXYZ(.5f,(float)angle,.4f);d.setTransformation(pose);
+            });
+            displays.put(rock,forge.tick+48);
+            run(p,1,47,a->{
+                if(a%3!=0||!rock.isValid())return;
+                double r=3*(1-a/48.);
+                rock.teleport(center.clone().add(r*Math.cos(angle+a*.065),2*Math.sin(Math.PI*a/48),r*Math.sin(angle+a*.065)));
+            });
+        }
+    }
     void finishCue(Player p,Location at,Tempering.Weapon w){
         if(muted(p)||w.level()!=6)return;
         if(w.hunter()){
@@ -163,6 +182,8 @@ final class Eclipse implements Listener {
         if(toward.lengthSquared()>1)at.add(toward.normalize().multiply(Math.min(.55,target.getWidth()*.48)));
         if(Tempering.level(p)==1)Motion.sparks(at,p.getEyeLocation().getDirection(),3,true);
         else cut(p,at,right?1:-1,2.1);
+        var held=Tempering.hand(p);
+        if(held!=null&&held.mastery()>=25)Motion.streak(p.getEyeLocation(),at,Motion.HONEY,4);
         at.getWorld().playSound(at,Sound.ENTITY_PLAYER_ATTACK_SWEEP,.38f,right?1.22f:.87f);
     }
     void contact(Player p,Entity mob,int stage){
@@ -173,7 +194,7 @@ final class Eclipse implements Listener {
     }
     void nova(Player p,Entity mob,Location hit){
         // Resolve after the triggering damage event so it never modifies its own hit or sweep.
-        run(p,1,1,a->splash(p,hit,mob,4.3,14,6,false));
+        run(p,1,1,a->splash(p,hit,mob,4.3,8,6,false));
         forge.cd(p,"flare",0);
         forge.aegis.renew(p);
         if(!muted(p)){
@@ -352,7 +373,7 @@ final class Eclipse implements Listener {
         p.swingMainHand();
         if(!muted(p))p.getWorld().playSound(eye,Sound.ENTITY_BLAZE_SHOOT,.43f,1.35f);
         p.sendActionBar(Relic.line("✦  ROZŁAM  •  5 s",0xffad31));
-        fly(p,eye,eye.getDirection());
+        fly(p,eye,eye.getDirection(),p.isSneaking());
         forge.ascension.fissure(p,eye,eye.getDirection());
         return true;
     }
@@ -361,6 +382,7 @@ final class Eclipse implements Listener {
         final Tempering.Weapon weapon;
         final Location start;
         boolean spent,heart,sniper;
+        int streak;
         double power=1;
         Volley(int tick,int charge,Tempering.Weapon weapon,Location start){
             this.tick=tick;this.charge=charge;this.weapon=weapon;this.start=start;
@@ -371,6 +393,7 @@ final class Eclipse implements Listener {
         final Player owner;
         final Volley volley;
         Location previous;
+        boolean bounced;
         Bolt(AbstractArrow arrow,Player owner,Volley volley){
             this.arrow=arrow;this.owner=owner;this.volley=volley;previous=arrow.getLocation();
         }
@@ -391,7 +414,9 @@ final class Eclipse implements Listener {
         if(volley==null||forge.tick-volley.tick>3||!volley.weapon.id().equals(weapon.id())){
             if(volley==null||!volley.weapon.id().equals(weapon.id()))shots.remove(id);
             int charge=weapon.level()<2?1:shots.merge(id,1,(a,b)->(a+1)%3);
+            int streak=volley!=null&&volley.weapon.id().equals(weapon.id())&&forge.tick-volley.tick<160?volley.streak:0;
             volley=new Volley(forge.tick,charge,weapon,p.getLocation());
+            volley.streak=streak;
             volley.heart=Artifacts.equipped(p,weapon);
             volley.sniper=forge.artifacts.snipe(p,weapon);
             if(charge==0)volley.power=forge.artifacts.offer(p,weapon);
@@ -419,8 +444,8 @@ final class Eclipse implements Listener {
                 if(last.getWorld()!=at.getWorld()||last.distanceSquared(at)>64)return false;
                 Vector step=at.toVector().subtract(last.toVector());
                 if(step.lengthSquared()>.06){
-                    boolean charged=b.volley.charge==0||b.volley.sniper;
-                    if(b.volley.weapon.level()>=2)Motion.streak(last,at,charged?Motion.SILVER:BLUE,charged?3:2);
+                    boolean charged=b.bounced||b.volley.charge==0||b.volley.sniper;
+                    if(b.volley.weapon.level()>=2)Motion.streak(last,at,b.volley.weapon.mastery()>=25?Motion.HONEY:charged?Motion.SILVER:BLUE,charged?3:2);
                     if(age>1)Fx.dot(at,-step.getX()*.33,-step.getY()*.33,-step.getZ()*.33,STEEL);
                 }
             }
@@ -439,7 +464,10 @@ final class Eclipse implements Listener {
         if(!(e.getEntity() instanceof LivingEntity mob)||!eligible.test(b.owner,mob)){
             e.setCancelled(true);return;
         }
-        if(!b.volley.spent&&e.getDamage()>0)e.setDamage((b.volley.weapon.level()==1?15:b.volley.charge==0?34:18)*b.volley.power+(b.volley.sniper?28:0));
+        if(!b.volley.spent&&e.getDamage()>0){
+            double damage=Balance.bolt(b.volley.weapon.level(),b.bounced||b.volley.charge==0,b.volley.sniper,b.volley.power);
+            e.setDamage(mob instanceof Player?Math.min(10,damage*.55):damage);
+        }
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void impact(EntityDamageByEntityEvent e){
@@ -453,9 +481,13 @@ final class Eclipse implements Listener {
         }
         if(e.getFinalDamage()<=0||!(e.getEntity() instanceof LivingEntity mob)||!eligible.test(p,mob))return;
         b.volley.spent=true;
-        boolean big=b.volley.charge==0;
+        boolean big=b.bounced||b.volley.charge==0;
         var weapon=b.volley.weapon;
         int tier=weapon.level();
+        if(tier>=3&&++b.volley.streak>=3){
+            b.volley.streak=0;
+            run(p,1,1,a->reload(p,weapon));
+        }
         boolean distant=b.volley.start.distanceSquared(mob.getLocation())>=64;
         forge.temper.hit(p,weapon,mob,tier==3&&distant?WeaponRank.Task.TECHNIQUE:
             big?WeaponRank.Task.COMBO:WeaponRank.Task.HIT);
@@ -472,15 +504,54 @@ final class Eclipse implements Listener {
         });
         if(big&&tier>=3)run(p,14,1,k->{
             if(!mob.isValid()||mob.getWorld()!=hit.getWorld()||mob.getLocation().distanceSquared(hit)>25||!mob.hasLineOfSight(hit))return;
-            strike(p,mob,10);
+            strike(p,mob,5);
             if(!muted(p))Motion.sparks(mob.getEyeLocation(),new Vector(0,-1,0),3,false);
         });
+    }
+    private void reload(Player p,Tempering.Weapon fired){
+        var now=Tempering.hand(p);
+        var inv=p.getInventory();
+        if(now==null||!now.id().equals(fired.id())||!Forge.tester(p)||p.isDead()||p.isHandRaised())return;
+        var stack=inv.getItemInMainHand();
+        if(!(stack.getItemMeta() instanceof org.bukkit.inventory.meta.CrossbowMeta meta)||meta.hasChargedProjectiles())return;
+        int slot=inv.first(Material.ARROW);
+        boolean creative=p.getGameMode()==GameMode.CREATIVE;
+        if(!creative&&(slot<0||!inv.getItem(slot).isSimilar(new ItemStack(Material.ARROW))))return;
+        int count=stack.containsEnchantment(org.bukkit.enchantments.Enchantment.MULTISHOT)?3:1;
+        for(int i=0;i<count;i++)meta.addChargedProjectile(new ItemStack(Material.ARROW));
+        if(!stack.setItemMeta(meta))return;
+        if(!creative){
+            ItemStack ammo=inv.getItem(slot);
+            if(ammo.getAmount()==1)inv.setItem(slot,null);
+            else ammo.setAmount(ammo.getAmount()-1);
+        }
+        Forge.hud(p,"⚡ Trzy trafienia • kusza gotowa");
+        p.playSound(p.getLocation(),Sound.ITEM_CROSSBOW_LOADING_END,.65f,1.45f);
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void ground(ProjectileHitEvent e){
         if(e.getHitBlock()==null)return;
         Bolt b=bolt(e.getEntity());
         if(b==null||b.volley.spent)return;
+        if(!b.bounced&&b.volley.weapon.level()>=3&&e.getHitBlockFace()!=null&&e.getHitBlockFace().getModY()==0){
+            Vector n=e.getHitBlockFace().getDirection(),v=b.arrow.getVelocity();
+            var point=v.lengthSquared()<.01?null:e.getHitBlock().rayTrace(b.arrow.getLocation(),v,6,FluidCollisionMode.NEVER);
+            if(point!=null&&v.dot(n)<-.08){
+                Location origin=point.getHitPosition().toLocation(b.owner.getWorld()).add(n.clone().multiply(.12));
+                Vector reflected=v.clone().subtract(n.clone().multiply(2*v.dot(n))).multiply(.82);
+                if(origin.isChunkLoaded()&&origin.getBlock().isPassable()){
+                    var copy=(AbstractArrow)b.arrow.copy(origin);
+                    copy.setShooter(b.owner);copy.setVelocity(reflected);
+                    b.arrow.remove();bolts.remove(b.arrow.getUniqueId());
+                    var rebound=new Bolt(copy,b.owner,b.volley);
+                    rebound.bounced=true;
+                    bolts.put(copy.getUniqueId(),rebound);
+                    if(!muted(b.owner))Motion.sparks(origin,n,6,false);
+                    return;
+                }
+            }
+        }
+        b.volley.streak=0;
         b.volley.spent=true;
         if(!muted(b.owner)&&e.getHitBlockFace()!=null){
             Vector normal=e.getHitBlockFace().getDirection();
@@ -496,13 +567,13 @@ final class Eclipse implements Listener {
         });
     }
     private void discharge(Player p,Location hit,LivingEntity mob,boolean big){
-        splash(p,hit,mob,big?5:3.5,big?16:8,big?6:2,true);
+        splash(p,hit,mob,big?5:3.5,big?10:5,big?6:2,true);
         if(muted(p))return;
         if(big)storm(p,hit);
         else hit.getWorld().spawnParticle(Particle.ELECTRIC_SPARK,hit,3,.1,.1,.1,.04);
     }
 
-    private void fly(Player p,Location start,Vector dir){
+    private void fly(Player p,Location start,Vector dir,boolean vertical){
         var weapon=Tempering.hand(p);
         final double speed=1.8;
         final int steps=10;
@@ -510,10 +581,13 @@ final class Eclipse implements Listener {
         final Quaternionf basis=face(p);
         // Keep the travelling slash confined to the actual right-click projectile.
         final ItemDisplay blade=muted(p)?null:mesh(start.clone().add(dir.clone().multiply(1.25)),
-                "solar_arc",steps+1,new Quaternionf(basis).rotateZ(.33f),2.3,1.05);
+                "solar_arc",steps+1,new Quaternionf(basis).rotateZ(vertical?1.57f:.33f),2.3,1.05);
         Vector side=new Vector(Math.cos(Math.toRadians(start.getYaw())),0,Math.sin(Math.toRadians(start.getYaw())));
         run(p,1,steps,new IntConsumer(){
             boolean done;
+            final Set<UUID> pierced=new HashSet<>();
+            int hits;
+            double power;
             @Override public void accept(int a){
                 if(done)return;
                 World w=pos.getWorld();
@@ -522,33 +596,47 @@ final class Eclipse implements Listener {
                     done=true;if(blade!=null)blade.remove();return;
                 }
                 var collision=w.rayTrace(pos,dir,speed,FluidCollisionMode.NEVER,true,.52,
-                    e->e instanceof LivingEntity&&e!=p&&eligible.test(p,e));
+                    e->e instanceof LivingEntity&&e!=p&&!pierced.contains(e.getUniqueId())&&eligible.test(p,e));
                 double dist=collision==null?speed:collision.getHitPosition().distance(pos.toVector());
                 pos.add(dir.clone().multiply(dist));
                 if(blade!=null&&blade.isValid()){
                     blade.teleport(pos.clone().setDirection(new Vector(0,0,1)));
-                    pose(blade,new Quaternionf(basis).rotateZ((float)(.33-.061*a)),2.65+.08*a,1.23);
+                    pose(blade,new Quaternionf(basis).rotateZ(vertical?1.57f:(float)(.33-.061*a)),2.65+.08*a,1.23);
                 }
                 if(!muted(p)){
                     for(int sign:new int[]{-1,1}){
-                        var edge=pos.clone().add(side.clone().multiply(sign*.86)).add(0,sign*(.33-.061*a),0);
+                        var edge=vertical?pos.clone().add(0,sign*.91,0):pos.clone().add(side.clone().multiply(sign*.86)).add(0,sign*(.33-.061*a),0);
                         Motion.streak(edge,edge.clone().subtract(dir.clone().multiply(.72)),Motion.HONEY,3);
                     }
                 }
                 if(collision==null&&a<steps-1)return;
+                LivingEntity primary=collision!=null&&collision.getHitEntity() instanceof LivingEntity m?m:null;
+                if(power==0)power=forge.artifacts.offer(p,weapon);
+                if(primary!=null){
+                    pierced.add(primary.getUniqueId());
+                    if(strike(p,primary,(hits==0?16:9)*power)){
+                        ignite(p,primary,60);
+                        if(++hits==1){
+                            forge.artifacts.echo(p,weapon,primary.getEyeLocation(),List.of(primary),16*power);
+                            if(weapon!=null&&weapon.level()>=5)forge.ascension.gain(p,10);
+                            var timers=forge.timers.get(p.getUniqueId());
+                            if(timers!=null)timers.computeIfPresent("flare",(k,v)->Math.max(forge.tick,v-30));
+                        }
+                        if(weapon!=null&&(weapon.level()!=3||hits==3))
+                            forge.temper.hit(p,weapon,primary,WeaponRank.Task.TECHNIQUE);
+                        forge.rift.link(p,primary);
+                    }
+                    if(vertical&&pierced.size()<4&&a<steps-1)return;
+                }
                 done=true;
                 if(blade!=null)blade.remove();
-                LivingEntity primary=collision!=null&&collision.getHitEntity() instanceof LivingEntity m?m:null;
-                double power=forge.artifacts.offer(p,weapon);
-                if(primary!=null&&strike(p,primary,22*power)){
-                    ignite(p,primary,60);
-                    forge.artifacts.echo(p,weapon,primary.getEyeLocation(),List.of(primary),22*power);
-                    forge.temper.hit(p,weapon,primary,WeaponRank.Task.TECHNIQUE);
-                    forge.rift.link(p,primary);
-                    if(weapon!=null&&weapon.level()>=5)forge.ascension.gain(p,14);
-                }
                 Location center=pos.clone().subtract(dir.clone().multiply(.11));
-                splash(p,center,primary,3.25,12*power,5,false,40);
+                if(!vertical){
+                    var splashHits=splash(p,center,primary,3.25,8*power,5,false,40);
+                    if(weapon!=null&&weapon.level()==3&&hits+splashHits.size()>=3)
+                        forge.temper.hit(p,weapon,splashHits.getFirst(),WeaponRank.Task.TECHNIQUE);
+                    if(weapon!=null&&weapon.level()>=4)for(var m:splashHits)forge.temper.hit(p,weapon,m,WeaponRank.Task.TECHNIQUE);
+                }
                 if(!muted(p)){
                     Motion.sparks(center,dir.clone().multiply(-1),9,true);
                     if(collision!=null&&collision.getHitBlock()!=null)
@@ -564,19 +652,35 @@ final class Eclipse implements Listener {
     private void ignite(Player p,LivingEntity target,int ticks){
         if(!target.isDead()&&eligible.test(p,target)&&target.getFireTicks()<ticks)target.setFireTicks(ticks);
     }
-    private void splash(Player p,Location loc,Entity primary,double range,double damage,int limit,boolean electric,int burn){
+    private List<LivingEntity> splash(Player p,Location loc,Entity primary,double range,double damage,int limit,boolean electric,int burn){
+        List<LivingEntity> hits=new ArrayList<>();
         loc.getNearbyLivingEntities(range).stream().filter(m->m!=primary&&eligible.test(p,m)
                 &&m.getLocation().distanceSquared(loc)<=range*range&&m.hasLineOfSight(loc))
             .sorted(Comparator.comparingDouble(m->m.getLocation().distanceSquared(loc))).limit(limit).forEach(m->{
                 if(electric&&!muted(p))arc(loc,m.getEyeLocation());
-                if(strike(p,m,damage)&&burn>0)ignite(p,m,burn);
+                if(strike(p,m,damage)){
+                    hits.add(m);
+                    if(burn>0)ignite(p,m,burn);
+                }
             });
+        return hits;
     }
     boolean strike(Player p,LivingEntity target,double damage){
+        if(target instanceof Player)damage=Math.min(6,damage*.45);
+        else if(Ascension.protectedMob(target))damage=Math.min(18,damage*.7);
+        return abilityDamage(p,target,damage);
+    }
+    // Paper reports these synchronous player-sourced hits as ENTITY_ATTACK too.
+    private Player casting;
+    boolean casting(Player player){return casting==player;}
+    boolean abilityDamage(Player p,LivingEntity target,double damage){
         if(!eligible.test(p,target)||!Forge.tester(p)||p.getGameMode()==GameMode.SPECTATOR)return false;
         double hp=target.getHealth();
         var source=DamageSource.builder(DamageType.ARROW).withDirectEntity(p).withCausingEntity(p).build();
-        target.damage(damage,source);
+        Player previous=casting;
+        casting=p;
+        try{target.damage(damage,source);}
+        finally{casting=previous;}
         if(target.getHealth()>=hp)return false;
         if(Relic.read(p.getInventory().getHelmet())==Relic.HELM&&forge.ready(p,"scan")){
             forge.cd(p,"scan",9);

@@ -134,7 +134,7 @@ public final class Resonance implements Listener, TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            List<String> options = localPilot ? List.of("daj", "proba","pvp","menu","kostur","totem","bronie","misje","ulepsz","pokazowe","odlamki","serce","runy","ewolucje","pokaz","set","arena","start","wyjdz","efekty","kronika","zapora","warsztat","rytm","staty","matryca","ksiegi") : List.of("daj");
+            List<String> options = localPilot ? List.of("daj", "proba","pvp","menu","mistrzostwo","nazwa","mistrzowie","energia","kostur","totem","bronie","misje","ulepsz","pokazowe","odlamki","serce","runy","ewolucje","pokaz","set","arena","start","wyjdz","efekty","kronika","zapora","warsztat","rytm","staty","matryca","ksiegi") : List.of("daj");
             return options.stream().filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
         return args.length == 2 && args[0].equalsIgnoreCase("daj") ? null : List.of();
@@ -191,7 +191,7 @@ public final class Resonance implements Listener, TabExecutor {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void amplify(EntityDamageByEntityEvent event) {
         if(isHollowKing(event.getEntity())||!(event.getDamager() instanceof Player p)||event.getCause()!=DamageCause.ENTITY_ATTACK
-                || !canFinish(p,event.getEntity())) return;
+                || (forge!=null&&forge.eclipse.casting(p)) || !canFinish(p,event.getEntity())) return;
         double base=beforeAbsorption(event);
         if(base>0 && applyBonus(event,base,Balance.bonus(base)))finishes.put(p.getUniqueId(),event);
     }
@@ -246,7 +246,7 @@ public final class Resonance implements Listener, TabExecutor {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void afterDamage(EntityDamageByEntityEvent event) {
         if (event.getCause() != DamageCause.ENTITY_ATTACK || !(event.getDamager() instanceof Player player)
-                || event.getFinalDamage() <= 0.0 || !player.equals(event.getDamageSource().getDirectEntity())) {
+                || (forge!=null&&forge.eclipse.casting(player)) || event.getFinalDamage() <= 0.0 || !player.equals(event.getDamageSource().getDirectEntity())) {
             return;
         }
         recordHit(player,event.getEntity(),finishes.remove(player.getUniqueId())==event,event.getFinalDamage());
@@ -279,7 +279,7 @@ public final class Resonance implements Listener, TabExecutor {
             var weapon=Tempering.hand(player);
             if(weapon!=null){
                 forge.temper.hit(player,weapon,target,finish?WeaponRank.Task.COMBO:WeaponRank.Task.HIT);
-                if(weapon.level()>=5)forge.ascension.gain(player,finish?20:12);
+                if(weapon.level()>=5)forge.ascension.gain(player,finish?14:10);
                 if(weapon.level()>=4){
                     forge.ascension.melee(player,target,finish);
                     if(target instanceof org.bukkit.entity.LivingEntity mob)forge.artifacts.slash(player,mob,weapon,finish,damage);
@@ -357,7 +357,7 @@ public final class Resonance implements Listener, TabExecutor {
     private void paint(ItemStack stack, NamespacedKey model) {
         if (swordId(stack) != null) {
             var w=Tempering.read(stack);
-            NamespacedKey resolved=w!=null&&w.level()==6?Relic.model(model.getKey()+"_vi"+(w.reaper()?"_reaper":"")):model;
+            NamespacedKey resolved=w==null?model:w.model(model.getKey(),false);
             stack.editMeta(meta -> {
                 if (!resolved.equals(meta.getItemModel())) {
                     meta.setItemModel(resolved);
