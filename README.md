@@ -7,6 +7,14 @@ Plugin do recyklingu przedmiotów na Lainie. Gracz oddaje zatwierdzone przedmiot
 
 [Walka](#walka-w-minecrafcie) · [Modele i tekstury](#arsenał-rezonansu) · [Misje i mistrzostwo](docs/Misje-broni.md) · [Pokaz zbroi i totemu](#egida-i-dług-śmierci)
 
+## Pieczęcie • pilotaż
+
+W kuźni możesz nałożyć Krwawy Pakt lub Niestabilność na broń V+. Z drugim graczem połącz dwie techniki na tym samym wrogu. W muzeum sprawdzisz znalezione przedmioty i otworzysz powiązane strony wiki.
+
+[Instrukcja i warunki duetów](docs/Pieczecie.md) · [Nakładka z pięcioma modelami](forgepack/Pieczecie-26.3.zip)
+
+Nowe mechaniki wymagają JAR-a z tej gałęzi. Pakiet testowy `test-26.3.4` i nagrania poniżej pochodzą ze starszej wersji.
+
 ## Walka w Minecrafcie
 
 **Łowca VI · mistrzostwo 100.** W filmie widać, jak każda broń zmienia wygląd przy pełnej energii. Własną próbę zacznij od `/rezonans mistrzowie`. Weź broń do ręki, wpisz `/rezonans energia`, wyceluj i użyj **Shift + F**.
@@ -89,6 +97,9 @@ Wartości podano przed redukcją obrażeń. [Zobacz też obracający się totem 
 | --- | --- |
 | `/reforge` i `/reforge sklep` | Recykler, saldo odłamków i oferty kowala |
 | `/rezonans bronie` | Trzy bronie I poziomu. [Misje i ulepszenia](docs/Misje-broni.md) |
+| `/rezonans klatwy` | Wybór lub usunięcie klątwy PvE na broni V+ |
+| `/rezonans duet` | Trzy kombinacje dla dwóch graczy |
+| `/rezonans muzeum [tekst]` | Wyszukiwanie, skan ekwipunku i pieczęcie recyklera |
 | `/rezonans mistrzowie` | Sześć broni VI o mistrzostwie 100. Zostaw miejsce na broń i strzały. |
 | `/rezonans energia` | Dodaj 100 energii broni V lub VI poza blokadą po finale. |
 | `/rezonans mistrzostwo` | Postęp trzymanej broni, próba kowala i runy |

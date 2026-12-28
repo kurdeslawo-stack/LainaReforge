@@ -8,6 +8,7 @@ import pl.laina.reforge.gui.RecyclerMenu;
 import pl.laina.reforge.listener.BlacksmithNpc;
 import pl.laina.reforge.listener.RecyclerListener;
 import pl.laina.reforge.resonance.Resonance;
+import pl.laina.reforge.resonance.Museum;
 import pl.laina.reforge.rules.ConfigurationIssue;
 import pl.laina.reforge.rules.ConfigurationValidationReport;
 import pl.laina.reforge.rules.RecyclingRulesEngine;
@@ -36,6 +37,8 @@ public final class LainaReforgePlugin extends JavaPlugin {
     private RecyclerMenu recyclerMenu;
     private BlacksmithShop shop;
     private Resonance resonance;
+    private Museum museum;
+    public Museum museum(){return museum;}
 
     public boolean resonancePilot() { return resonance != null && resonance.pilotEnabled(); }
 
@@ -96,11 +99,16 @@ public final class LainaReforgePlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(blacksmith, this);
         resonance = new Resonance(this);
         resonance.start();
+        if(resonancePilot()){
+            museum=new Museum(this,itemIdentityService::identifyRuntime);
+            getServer().getPluginManager().registerEvents(museum,this);
+        }
         getLogger().info("LainaReforge uruchomiony. Wersja: " + getPluginMeta().getVersion());
     }
 
     @Override
     public void onDisable() {
+        if(museum!=null)museum.close();
         if (resonance != null) {
             resonance.stop();
         }

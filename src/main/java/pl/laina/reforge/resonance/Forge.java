@@ -36,6 +36,7 @@ final class Forge implements Listener {
     final Rift rift;
     final Tempering temper;
     final CombatProgress progress;
+    final DuetCombat duets=new DuetCombat(this);
     final PilotMeter meter=new PilotMeter();
     final Ascension ascension;
     final Artifacts artifacts;
@@ -134,6 +135,9 @@ final class Forge implements Listener {
         var bench=new ItemStack(Material.ANVIL);
         bench.editMeta(meta->meta.displayName(Relic.line("Misje • Runy • Historia • Wyzwania",0xffcd6b)));
         m.inv.setItem(6,bench);
+        var album=new ItemStack(Material.BOOKSHELF);
+        album.editMeta(meta->meta.displayName(Relic.line("Muzeum • katalog Lainy",0xffcd6b)));
+        m.inv.setItem(2,album);
         m.inv.setItem(22,DeathDebt.make());
         p.openInventory(m.inv);
     }
@@ -146,6 +150,10 @@ final class Forge implements Listener {
             if(p.getInventory().firstEmpty()>=0)p.getInventory().addItem(Relic.values()[i].issue(p));
             else hud(p,"Zwolnij miejsce w plecaku.");
         }
+        if(n==2)Bukkit.getScheduler().runTask(plugin,()->{
+            if(p.isOnline()&&tester(p)&&p.getOpenInventory().getTopInventory().getHolder() instanceof Menu)
+                command(p,new String[]{"muzeum"});
+        });
         if(n==6)Bukkit.getScheduler().runTask(plugin,()->{
             if(p.isOnline()&&tester(p)&&p.getOpenInventory().getTopInventory().getHolder() instanceof Menu)temper.open(p);
         });
@@ -181,6 +189,18 @@ final class Forge implements Listener {
                 if(p.getInventory().firstEmpty()<0)p.sendMessage("§cZwolnij miejsce.");
                 else {p.getInventory().addItem(Artifacts.heart());p.sendMessage("§6Serce Odlewnika • druga ręka • poziom IV+");}
             }
+            case "muzeum" -> {
+                var museum=((pl.laina.reforge.LainaReforgePlugin)plugin).museum();
+                if(tester(p)&&museum!=null) museum.open(p,String.join(" ",Arrays.copyOfRange(args,1,args.length)));
+            }
+            case "duet" -> {
+                p.sendMessage("§6Duety PvE • dwie bronie V+, różni gracze, ten sam żywy wróg w ciągu 2 s.");
+                p.sendMessage("§7Miecz • trzeci cios | Kusza • 12+ bloków lub rykoszet | Kostur • pełna implozja");
+                p.sendMessage("§bMiecz + kusza • do +15 energii dla obojga");
+                p.sendMessage("§6Miecz + kostur • skrócenie odnowienia fali i wiru o 3 s");
+                p.sendMessage("§dKusza + kostur • +20% ruchu na 4 s");
+                p.sendMessage("§7Zasięg 32 bloki • odnowienie 10 s na obu graczy i cel");
+            }
             case "pomiar" -> meter.command(p,args);
             case "nazwa" -> {if(tester(p))temper.rename(p,args);}
             case "energia" -> {
@@ -202,7 +222,7 @@ final class Forge implements Listener {
                 ammo(p);
                 p.sendMessage("§6Łowca • pierwsze trzy §dŻniwiarz • kolejne trzy §b/rezonans runy");
             }
-            case "ulepsz","misje","runy","mistrzostwo","historia","wyzwania" -> temper.open(p);
+            case "ulepsz","misje","runy","mistrzostwo","historia","wyzwania","klatwy" -> temper.open(p);
             case "odlamki" -> temper.testPayment(p);
             case "bronie","pokazowe" -> {
                 if(Arrays.stream(p.getInventory().getStorageContents()).filter(Objects::isNull).count()<3){
@@ -271,7 +291,7 @@ final class Forge implements Listener {
         return true;
     }
     @EventHandler public void quit(PlayerQuitEvent e){
-        Player p=e.getPlayer();UUID id=p.getUniqueId();aegis.clear(p);quiet.remove(id);meter.clear(p);
+        Player p=e.getPlayer();UUID id=p.getUniqueId();aegis.clear(p);quiet.remove(id);meter.clear(p);duets.window.leave(id);
         landed.remove(id);moves.remove(id);second.remove(id);rhythm.remove(id);
         walls.removeIf(w->w.owner==p);rift.remove(p);
         Fx.speed(p,"support",0);workshop.clear(p);
@@ -347,7 +367,7 @@ final class Forge implements Listener {
         }
         if(Relic.read(p.getInventory().getLeggings())==Relic.NOGI&&ready(p,"legs"))landed.put(p.getUniqueId(),tick);
     }
-    void boost(Player p){moves.put(p.getUniqueId(),tick+40);}
+    void boost(Player p){moves.merge(p.getUniqueId(),tick+40,Math::max);}
     void update(){
         tick++;duel.tick();
         if(tick%100==0)timers.values().removeIf(t->{t.values().removeIf(n->n<=tick);return t.isEmpty();});

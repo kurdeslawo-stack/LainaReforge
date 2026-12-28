@@ -17,6 +17,7 @@ import static pl.laina.reforge.resonance.Relic.line;
 final class Tempering implements Listener {
     private static final NamespacedKey PREVIOUS=Relic.key("forge_progress_v2");
     static final NamespacedKey VERSION=Relic.key("forge_progress_v3");
+    private static final NamespacedKey PACT=Relic.key("pact");
     static final NamespacedKey XP=Relic.key("glory");
     private static final String[] TITLES={"","Uśpiona","Rozbudzona","Nasycona","Niestabilna","Legendarna","Boska"};
     private static final NamespacedKey RANK=Relic.key("mastery");
@@ -36,7 +37,7 @@ final class Tempering implements Listener {
         transactions=new TransactionLogService(plugin);
     }
 
-    record Weapon(Relic type,String id,WeaponRank rank,int runes,int xp) {
+    record Weapon(Relic type,String id,WeaponRank rank,int runes,int xp,Curse curse) {
         int mastery(){return Mastery.level(xp);}
         String base(){return switch(type){case OSTRZE -> "ostrze_rezonansu";case KUSZA -> "kusza";default -> "kostur";};}
         NamespacedKey model(String base,boolean full){
@@ -80,14 +81,15 @@ final class Tempering implements Listener {
         var data=stack.getPersistentDataContainer();
         String id=data.get(SERIAL,PersistentDataType.STRING);
         if(id==null||id.isBlank())return null;
-        if(!data.has(RANK))return new Weapon(type,id,WeaponRank.legacy(type.style()),0,0);
+        if(!data.has(RANK))return new Weapon(type,id,WeaponRank.legacy(type.style()),0,0,Curse.NONE);
         try{
             int level=data.getOrDefault(RANK,PersistentDataType.INTEGER,0);
             int points=data.getOrDefault(POINTS,PersistentDataType.INTEGER,0);
             Path choice=Path.valueOf(data.getOrDefault(SPEC,PersistentDataType.STRING,"NONE"));
             int version=data.getOrDefault(VERSION,PersistentDataType.INTEGER,data.getOrDefault(PREVIOUS,PersistentDataType.INTEGER,1));
             int xp=level==6?Math.clamp(data.getOrDefault(XP,PersistentDataType.INTEGER,0),0,1000):0;
-            return new Weapon(type,id,WeaponRank.restore(type.style(),version,level,points,choice),Rune.active(stack),xp);
+            return new Weapon(type,id,WeaponRank.restore(type.style(),version,level,points,choice),Rune.active(stack),xp,
+                level>=5?Curse.read(data.getOrDefault(PACT,PersistentDataType.STRING,"NONE")):Curse.NONE);
         }catch(IllegalArgumentException ex){return null;}
     }
     static Weapon hand(Player p){return read(p.getInventory().getItemInMainHand());}
@@ -98,7 +100,7 @@ final class Tempering implements Listener {
         Weapon before=read(stack);
         if(before==null)return;
         if(before.type.style()!=rank.style())throw new IllegalArgumentException("Wrong weapon style");
-        Weapon w=new Weapon(before.type,before.id,rank,before.runes,before.xp);
+        Weapon w=new Weapon(before.type,before.id,rank,before.runes,before.xp,before.curse);
         stack.editMeta(meta->{
             var data=meta.getPersistentDataContainer();
             int oldSize=data.has(RANK)?10:8;
@@ -111,7 +113,7 @@ final class Tempering implements Listener {
             lore.add(line(w.objective(),0xffefbf));
             lore.add(line(rank.ready()?"✓ Misja wykonana • odwiedź kowala":w.progress(),rank.ready()?0x68f595:GRAY));
             lore.add(line(w.next(),GOLD));
-            lore.add(line(Rune.label(w.runes),GRAY));
+            lore.add(line(Rune.label(w.runes)+(w.curse==Curse.NONE?"":" • "+w.curse.name),w.curse==Curse.NONE?GRAY:0xf78eac));
             lore.add(line(w.level()==6?w.evolution(w.hunter()):"/rezonans ulepsz",AQUA));
             if(old!=null&&old.size()>oldSize)lore.addAll(old.subList(oldSize,old.size()));
             meta.lore(lore);
@@ -160,9 +162,10 @@ final class Tempering implements Listener {
         final Inventory inventory;
         boolean used;
         Path confirming;
+        Curse pending;
         Bench(Weapon w,int slot){
             weapon=w;this.slot=slot;
-            inventory=Bukkit.createInventory(this,45,Component.text("Kuźnia • "+w.type.name));
+            inventory=Bukkit.createInventory(this,54,Component.text("Kuźnia • "+w.type.name));
         }
         public Inventory getInventory(){return inventory;}
     }
@@ -234,7 +237,7 @@ final class Tempering implements Listener {
             hunter?"Finał • +25% na bossów, +10% na elity":"Finał • +15% na zwykłych wrogów",
             hunter?"Premia podlega limitowi obrażeń":"Większy obszar lub dodatkowy cel salwy",
             "Jedna zmiana przed mistrzostwem 10","Kliknij, aby przejrzeć wybór");
-        var preview=new Weapon(w.type,w.id,new WeaponRank(w.rank.style(),6,0,path),w.runes,w.xp);
+        var preview=new Weapon(w.type,w.id,new WeaponRank(w.rank.style(),6,0,path),w.runes,w.xp,w.curse);
         item.editMeta(meta->meta.setItemModel(preview.model(w.base(),false)));
         return item;
     }
@@ -251,6 +254,51 @@ final class Tempering implements Listener {
                 "Wyzwania • "+daily.earned(style)+"/50 PD","Odnowienie o północy • Warszawa"));
         }
     }
+    private void pacts(Inventory inv,Weapon w){
+        if(w.level()<5){
+            inv.setItem(49,icon(Material.TRIPWIRE_HOOK,"Klątwy • od poziomu V",GRAY,"Możesz wybrać jeden pakt PvE lub pozostać bez klątwy."));
+            return;
+        }
+        for(var pact:Curse.values()){
+            boolean chosen=w.curse==pact;
+            var option=icon(switch(pact){case BLOOD -> Material.REDSTONE;case UNSTABLE -> Material.ECHO_SHARD;default -> Material.MILK_BUCKET;},
+                (chosen?"✓ ":"")+pact.name,chosen?AQUA:GOLD,pact.benefit,pact.cost,
+                pact==Curse.BLOOD?"Wymaga ponad 4 HP • nie działa podczas Długu":"Dotyczy wyłącznie finału PvE",
+                chosen?"Aktualny wybór":"Kliknij, potem potwierdź pieczęcią po prawej");
+            if(pact!=Curse.NONE)option.editMeta(m->m.setItemModel(Relic.model(pact.model)));
+            inv.setItem(switch(pact){case BLOOD -> 46;case NONE -> 48;case UNSTABLE -> 50;},option);
+        }
+        inv.setItem(52,icon(Material.PAPER,"Pieczęć • wybierz pakt",GRAY,"Zmiana bezpłatna • jeden pakt na broń","Sparing wyłącza obie klątwy."));
+    }
+    private void pact(Player p,Bench b,int slot){
+        if(b.weapon.level()<5||forge.duel.joined(p)||!b.weapon.equals(hand(p))||p.getInventory().getHeldItemSlot()!=b.slot)return;
+        if(slot!=52){
+            Curse picked=switch(slot){case 46 -> Curse.BLOOD;case 48 -> Curse.NONE;case 50 -> Curse.UNSTABLE;default -> null;};
+            if(picked==null)return;
+            b.pending=picked==b.weapon.curse?null:picked;
+            if(b.pending==null){pacts(b.inventory,b.weapon);return;}
+            b.inventory.setItem(52,icon(Material.ANVIL,"Potwierdź • "+picked.name,GOLD,picked.benefit,picked.cost,"Zamknij kuźnię, aby anulować"));
+            return;
+        }
+        if(b.pending==null)return;
+        b.used=true;
+        Bukkit.getScheduler().runTask(forge.plugin,()->{
+            if(!p.isOnline()||!Forge.tester(p)||p.getOpenInventory().getTopInventory()!=b.inventory)return;
+            p.closeInventory();
+            var inv=p.getInventory();
+            if(forge.duel.joined(p)||inv.getHeldItemSlot()!=b.slot||!b.weapon.equals(hand(p)))return;
+            var copy=inv.getItemInMainHand().clone();
+            copy.editMeta(m->{
+                var data=m.getPersistentDataContainer();
+                if(b.pending==Curse.NONE)data.remove(PACT);
+                else data.set(PACT,PersistentDataType.STRING,b.pending.name());
+            });
+            describe(copy,b.weapon.rank);
+            inv.setItem(b.slot,copy);
+            p.sendMessage("§d✦ "+b.weapon.type.name+" • "+b.pending.name);
+            if(!forge.quiet.contains(p.getUniqueId()))p.playSound(p.getLocation(),Sound.BLOCK_RESPAWN_ANCHOR_CHARGE,.45f,1.2f);
+        });
+    }
     void open(Player p){
         Weapon w=hand(p);
         if(!Forge.tester(p))return;
@@ -261,9 +309,13 @@ final class Tempering implements Listener {
         var stack=p.getInventory().getItemInMainHand();
         inv.setItem(1,icon(Material.WRITTEN_BOOK,"Historia • "+w.type.name,AQUA,WeaponJournal.lines(stack,w)));
         inv.setItem(4,stack.clone());
+        inv.setItem(43,icon(Material.BLAZE_POWDER,"Duety • wspólny cel w 2 s",AQUA,
+            "Dwie osoby • różne bronie V+ • PvE","Miecz • trzeci pełny cios","Kusza • 12+ bloków lub rykoszet",
+            "Kostur • pełna implozja","Premie i zasady • /rezonans duet"));
         var rewards=Arrays.stream(Mastery.Reward.values()).map(r->(w.mastery()>=r.level?"✓ ":"◇ ")+r.label()).toArray(String[]::new);
         inv.setItem(7,icon(Material.NETHER_STAR,"Mistrzostwo • "+w.mastery()+"/100",GOLD,rewards));
         cards(inv,stack,w);
+        pacts(inv,w);
         for(int i=1;i<=6;i++){
             boolean unlocked=w.level()>=i;
             inv.setItem(i+9,icon(unlocked?Material.LIME_STAINED_GLASS_PANE:i==w.level()+1?Material.ORANGE_STAINED_GLASS_PANE:Material.GRAY_STAINED_GLASS_PANE,
@@ -324,6 +376,7 @@ final class Tempering implements Listener {
                 ||!e.getCursor().getType().isAir())return;
         int slot=e.getRawSlot();
         if(slot<0||slot>=b.inventory.getSize())return;
+        if(slot>=45){pact(p,b,slot);return;}
         if(slot>=36){extras(p,b,slot);return;}
         if(!b.weapon.equals(hand(p))||p.getInventory().getHeldItemSlot()!=b.slot){
             p.sendMessage("§cBroń się zmieniła. Otwórz kuźnię ponownie.");return;

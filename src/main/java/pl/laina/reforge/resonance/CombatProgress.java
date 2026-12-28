@@ -52,6 +52,7 @@ final class CombatProgress implements Listener {
     @EventHandler public void quit(PlayerQuitEvent e){trials.remove(e.getPlayer().getUniqueId());}
     void tick(){
         if(forge.tick%20!=0)return;
+        forge.duets.window.expire(forge.tick);
         if(forge.tick%100==0)hunts.values().removeIf(map->{
             map.values().removeIf(h->h.until<forge.tick);
             return map.isEmpty();
@@ -76,6 +77,7 @@ final class CombatProgress implements Listener {
     // subsequent ordinary attacks must neither erase nor renew the boss technique.
     boolean mark(Player p,Weapon w,Entity target,Move move){
         if(w==null||!(target instanceof LivingEntity mob)||!eligible(p,target))return false;
+        if(move.hunt())forge.duets.hit(p,w,mob);
         boolean boss=Ascension.boss(mob);
         int until=forge.tick+(boss?600:100);
         var participants=hunts.computeIfAbsent(target.getUniqueId(),k->new HashMap<>());

@@ -4,6 +4,8 @@ Pilotaż wymaga `local-pilot` i uprawnienia `lainareforge.admin`. Zmiany dotycz�
 
 **Pierwsze kroki.** Kup broń u kowala przez `/reforge sklep` za 384 odłamki. Trzymaj ją w głównej ręce i otwórz `/rezonans misje`. Po zaliczeniu celu kliknij kowadło w tej samej kuźni. Zakup i pięć awansów kosztują **1280 odłamków**. Z dwiema runami i Sercem Odlewnika koszt wynosi 2048. Ceny i progi służą do testów.
 
+[Klątwy, duety i muzeum](Pieczecie.md) • Niestabilność pozwala użyć finału już przy 80% energii. Dalsze wartości czasu ładowania dotyczą broni bez tej klątwy.
+
 ## Trzy ścieżki
 
 | Awans | Pożeracz Słońc | Serce Burzy | Berło Osobliwości | Odłamki |

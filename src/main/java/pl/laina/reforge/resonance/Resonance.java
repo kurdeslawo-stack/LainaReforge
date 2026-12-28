@@ -134,7 +134,7 @@ public final class Resonance implements Listener, TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            List<String> options = localPilot ? List.of("daj", "proba","pvp","menu","mistrzostwo","historia","wyzwania","pomiar","nazwa","mistrzowie","energia","kostur","totem","bronie","misje","ulepsz","pokazowe","odlamki","serce","runy","ewolucje","pokaz","set","arena","start","wyjdz","efekty","kronika","zapora","warsztat","rytm","staty","matryca","ksiegi") : List.of("daj");
+            List<String> options = localPilot ? List.of("daj", "proba","pvp","menu","mistrzostwo","historia","wyzwania","pomiar","duet","klatwy","muzeum","nazwa","mistrzowie","energia","kostur","totem","bronie","misje","ulepsz","pokazowe","odlamki","serce","runy","ewolucje","pokaz","set","arena","start","wyjdz","efekty","kronika","zapora","warsztat","rytm","staty","matryca","ksiegi") : List.of("daj");
             return options.stream().filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
         if(localPilot&&args.length==2&&args[0].equalsIgnoreCase("pomiar"))
