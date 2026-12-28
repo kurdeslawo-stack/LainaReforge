@@ -119,7 +119,7 @@ public final class Resonance implements Listener, TabExecutor {
             } else if (recipient.getInventory().firstEmpty() < 0) {
                 sender.sendMessage("§cPotrzebne jest wolne miejsce w ekwipunku.");
             } else {
-                recipient.getInventory().addItem(createSword());
+                recipient.getInventory().addItem(localPilot?Relic.OSTRZE.issue(recipient):createSword());
                 sender.sendMessage("§bPożeracz Słońc otrzymał " + recipient.getName() + ".");
             }
         } else if (localPilot && args[0].equalsIgnoreCase("proba") && args.length == 1
@@ -134,9 +134,11 @@ public final class Resonance implements Listener, TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            List<String> options = localPilot ? List.of("daj", "proba","pvp","menu","mistrzostwo","nazwa","mistrzowie","energia","kostur","totem","bronie","misje","ulepsz","pokazowe","odlamki","serce","runy","ewolucje","pokaz","set","arena","start","wyjdz","efekty","kronika","zapora","warsztat","rytm","staty","matryca","ksiegi") : List.of("daj");
+            List<String> options = localPilot ? List.of("daj", "proba","pvp","menu","mistrzostwo","historia","wyzwania","pomiar","nazwa","mistrzowie","energia","kostur","totem","bronie","misje","ulepsz","pokazowe","odlamki","serce","runy","ewolucje","pokaz","set","arena","start","wyjdz","efekty","kronika","zapora","warsztat","rytm","staty","matryca","ksiegi") : List.of("daj");
             return options.stream().filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
+        if(localPilot&&args.length==2&&args[0].equalsIgnoreCase("pomiar"))
+            return List.of("start","stop").stream().filter(v->v.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         return args.length == 2 && args[0].equalsIgnoreCase("daj") ? null : List.of();
     }
 
@@ -278,7 +280,7 @@ public final class Resonance implements Listener, TabExecutor {
         if(forge!=null){
             var weapon=Tempering.hand(player);
             if(weapon!=null){
-                forge.temper.hit(player,weapon,target,finish?WeaponRank.Task.COMBO:WeaponRank.Task.HIT);
+                forge.progress.hit(player,weapon,target,WeaponRank.Move.cut(finish));
                 if(weapon.level()>=5)forge.ascension.gain(player,finish?14:10);
                 if(weapon.level()>=4){
                     forge.ascension.melee(player,target,finish);

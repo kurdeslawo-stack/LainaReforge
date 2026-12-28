@@ -183,7 +183,7 @@ final class Eclipse implements Listener {
         if(Tempering.level(p)==1)Motion.sparks(at,p.getEyeLocation().getDirection(),3,true);
         else cut(p,at,right?1:-1,2.1);
         var held=Tempering.hand(p);
-        if(held!=null&&held.mastery()>=25)Motion.streak(p.getEyeLocation(),at,Motion.HONEY,4);
+        if(held!=null&&held.mastery()>=25)held.trail(p.getEyeLocation(),at,4);
         at.getWorld().playSound(at,Sound.ENTITY_PLAYER_ATTACK_SWEEP,.38f,right?1.22f:.87f);
     }
     void contact(Player p,Entity mob,int stage){
@@ -194,7 +194,8 @@ final class Eclipse implements Listener {
     }
     void nova(Player p,Entity mob,Location hit){
         // Resolve after the triggering damage event so it never modifies its own hit or sweep.
-        run(p,1,1,a->splash(p,hit,mob,4.3,8,6,false));
+        var fired=Tempering.hand(p);
+        run(p,1,1,a->spread(p,fired,hit,mob,4.3,8,6,false));
         forge.cd(p,"flare",0);
         forge.aegis.renew(p);
         if(!muted(p)){
@@ -445,7 +446,8 @@ final class Eclipse implements Listener {
                 Vector step=at.toVector().subtract(last.toVector());
                 if(step.lengthSquared()>.06){
                     boolean charged=b.bounced||b.volley.charge==0||b.volley.sniper;
-                    if(b.volley.weapon.level()>=2)Motion.streak(last,at,b.volley.weapon.mastery()>=25?Motion.HONEY:charged?Motion.SILVER:BLUE,charged?3:2);
+                    if(b.volley.weapon.mastery()>=25)b.volley.weapon.trail(last,at,charged?3:2);
+                    else if(b.volley.weapon.level()>=2)Motion.streak(last,at,charged?Motion.SILVER:BLUE,charged?3:2);
                     if(age>1)Fx.dot(at,-step.getX()*.33,-step.getY()*.33,-step.getZ()*.33,STEEL);
                 }
             }
@@ -488,23 +490,22 @@ final class Eclipse implements Listener {
             b.volley.streak=0;
             run(p,1,1,a->reload(p,weapon));
         }
-        boolean distant=b.volley.start.distanceSquared(mob.getLocation())>=64;
-        forge.temper.hit(p,weapon,mob,tier==3&&distant?WeaponRank.Task.TECHNIQUE:
-            big?WeaponRank.Task.COMBO:WeaponRank.Task.HIT);
+        double distance=b.volley.start.distanceSquared(mob.getLocation());
+        forge.progress.hit(p,weapon,mob,WeaponRank.Move.bolt(b.volley.charge==0,distance,b.bounced));
         if(tier<2)return;
         forge.artifacts.bolt(p,mob,weapon,big,b.volley.heart,b.volley.sniper,e.getDamage());
-        if(tier>=3)forge.ascension.arrow(p,mob,big,tier);
+        if(tier>=3)forge.ascension.arrow(p,mob,big,weapon);
         if(!big&&tier>=3&&b.volley.charge==2)
             emblem(p,mob.getLocation().add(0,mob.getHeight()+.48,0),"gate",10,tier>=4?1.04:.75,true);
         Location hit=mob.getLocation().add(0,mob.getHeight()*.55,0);
         run(p,1,1,a->{
             forge.rift.link(p,mob);
             if(big)forge.aegis.renew(p);
-            discharge(p,hit,mob,big);
+            discharge(p,weapon,hit,mob,big);
         });
         if(big&&tier>=3)run(p,14,1,k->{
             if(!mob.isValid()||mob.getWorld()!=hit.getWorld()||mob.getLocation().distanceSquared(hit)>25||!mob.hasLineOfSight(hit))return;
-            strike(p,mob,5);
+            secondary(p,weapon,mob,5);
             if(!muted(p))Motion.sparks(mob.getEyeLocation(),new Vector(0,-1,0),3,false);
         });
     }
@@ -562,12 +563,12 @@ final class Eclipse implements Listener {
         if(b.volley.weapon.level()<2)return;
         Location at=e.getEntity().getLocation();
         run(b.owner,1,1,a->{
-            if(b.arrow.isValid()&&b.arrow.isInBlock())discharge(b.owner,b.arrow.getLocation(),null,b.volley.charge==0);
+            if(b.arrow.isValid()&&b.arrow.isInBlock())discharge(b.owner,b.volley.weapon,b.arrow.getLocation(),null,b.volley.charge==0);
             else if(!muted(b.owner))at.getWorld().spawnParticle(Particle.ELECTRIC_SPARK,at,8,.15,.15,.15,.02);
         });
     }
-    private void discharge(Player p,Location hit,LivingEntity mob,boolean big){
-        splash(p,hit,mob,big?5:3.5,big?10:5,big?6:2,true);
+    private void discharge(Player p,Tempering.Weapon weapon,Location hit,LivingEntity mob,boolean big){
+        spread(p,weapon,hit,mob,big?5:3.5,big?10:5,big?6:2,true);
         if(muted(p))return;
         if(big)storm(p,hit);
         else hit.getWorld().spawnParticle(Particle.ELECTRIC_SPARK,hit,3,.1,.1,.1,.04);
@@ -586,7 +587,7 @@ final class Eclipse implements Listener {
         run(p,1,steps,new IntConsumer(){
             boolean done;
             final Set<UUID> pierced=new HashSet<>();
-            int hits;
+            int hits,missionHits;
             double power;
             @Override public void accept(int a){
                 if(done)return;
@@ -622,8 +623,7 @@ final class Eclipse implements Listener {
                             var timers=forge.timers.get(p.getUniqueId());
                             if(timers!=null)timers.computeIfPresent("flare",(k,v)->Math.max(forge.tick,v-30));
                         }
-                        if(weapon!=null&&(weapon.level()!=3||hits==3))
-                            forge.temper.hit(p,weapon,primary,WeaponRank.Task.TECHNIQUE);
+                        if(forge.progress.mark(p,weapon,primary,WeaponRank.Move.SECONDARY))missionHits++;
                         forge.rift.link(p,primary);
                     }
                     if(vertical&&pierced.size()<4&&a<steps-1)return;
@@ -633,10 +633,9 @@ final class Eclipse implements Listener {
                 Location center=pos.clone().subtract(dir.clone().multiply(.11));
                 if(!vertical){
                     var splashHits=splash(p,center,primary,3.25,8*power,5,false,40);
-                    if(weapon!=null&&weapon.level()==3&&hits+splashHits.size()>=3)
-                        forge.temper.hit(p,weapon,splashHits.getFirst(),WeaponRank.Task.TECHNIQUE);
-                    if(weapon!=null&&weapon.level()>=4)for(var m:splashHits)forge.temper.hit(p,weapon,m,WeaponRank.Task.TECHNIQUE);
+                    for(var m:splashHits)if(forge.progress.mark(p,weapon,m,WeaponRank.Move.SECONDARY))missionHits++;
                 }
+                if(missionHits>0)forge.progress.perform(p,weapon,WeaponRank.Move.wave(missionHits,vertical));
                 if(!muted(p)){
                     Motion.sparks(center,dir.clone().multiply(-1),9,true);
                     if(collision!=null&&collision.getHitBlock()!=null)
@@ -664,6 +663,15 @@ final class Eclipse implements Listener {
                 }
             });
         return hits;
+    }
+    private void spread(Player p,Tempering.Weapon fired,Location at,Entity primary,double range,double damage,int limit,boolean electric){
+        for(var mob:splash(p,at,primary,range,damage,limit,electric,0))
+            forge.progress.mark(p,fired,mob,WeaponRank.Move.SECONDARY);
+    }
+    boolean secondary(Player p,Tempering.Weapon fired,LivingEntity target,double damage){
+        if(!strike(p,target,damage))return false;
+        forge.progress.mark(p,fired,target,WeaponRank.Move.SECONDARY);
+        return true;
     }
     boolean strike(Player p,LivingEntity target,double damage){
         if(target instanceof Player)damage=Math.min(6,damage*.45);

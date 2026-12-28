@@ -5,7 +5,6 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.*;
 import org.bukkit.entity.*;
 import org.bukkit.event.*;
-import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.inventory.*;
 import org.bukkit.inventory.*;
 import org.bukkit.persistence.PersistentDataType;
@@ -16,7 +15,8 @@ import static pl.laina.reforge.resonance.Relic.line;
 
 /** The serial, mission and specialization travel with the actual item, including during trades. */
 final class Tempering implements Listener {
-    static final NamespacedKey VERSION=Relic.key("forge_progress_v2");
+    private static final NamespacedKey PREVIOUS=Relic.key("forge_progress_v2");
+    static final NamespacedKey VERSION=Relic.key("forge_progress_v3");
     static final NamespacedKey XP=Relic.key("glory");
     private static final String[] TITLES={"","Uśpiona","Rozbudzona","Nasycona","Niestabilna","Legendarna","Boska"};
     private static final NamespacedKey RANK=Relic.key("mastery");
@@ -37,7 +37,7 @@ final class Tempering implements Listener {
     }
 
     record Weapon(Relic type,String id,WeaponRank rank,int runes,int xp) {
-        int mastery(){return WeaponRank.mastery(xp);}
+        int mastery(){return Mastery.level(xp);}
         String base(){return switch(type){case OSTRZE -> "ostrze_rezonansu";case KUSZA -> "kusza";default -> "kostur";};}
         NamespacedKey model(String base,boolean full){
             String tier=level()<5?"_l"+level():level()==5?"":reaper()?"_vi_reaper":"_vi";
@@ -54,23 +54,10 @@ final class Tempering implements Listener {
             };
         }
         int level(){return rank.level();}
-        String objective(){
-            return switch(rank.task()){
-                case HIT -> "Pokonaj potwory tą bronią";
-                case COMBO -> switch(type){
-                    case OSTRZE -> "Wywołaj zaćmienie trzecim ciosem";
-                    case KUSZA -> "Traf trzecim strzałem";
-                    default -> "Zrań wroga implozją wiru";
-                };
-                case TECHNIQUE -> switch(type){
-                    case OSTRZE -> "Traf 3 wrogów jedną falą (PPM)";
-                    case KUSZA -> "Traf strzałą z co najmniej 8 m";
-                    default -> "Traf pełną implozją (odczekaj 2,1 s)";
-                };
-                case HUNT -> "Pokonaj bossów • aktywny udział";
-                case ULTIMATE -> "Próba kowala • /rezonans misje";
-                case COMPLETE -> rank.path()==Path.HUNTER?"Łowca • +25% mocy na bossów":"Żniwiarz • +15% mocy na zwykłe moby";
-            };
+        String objective(){return rank.objective();}
+        void trail(Location from,Location to,int duration){
+            Motion.streak(from,to,mastery()<40?Motion.HONEY:reaper()?Motion.VIOLET:Motion.SILVER,duration);
+            if(mastery()>=70)Motion.streak(from.clone().add(0,.14,0),to.clone().add(0,.14,0),Motion.HONEY,duration+1);
         }
         String unlock(int n){
             return switch(n){
@@ -83,7 +70,7 @@ final class Tempering implements Listener {
             };
         }
         String progress(){return level()==6?"Mistrzostwo "+mastery()+" / 100 • "+xp+" PD":rank.points()+" / "+rank.goal();}
-        String next(){return level()==6?mastery()==100?"/rezonans nazwa <tekst>":"Moby +1 PD • boss +10 PD":unlock(level()+1)+" • "+rank.price()+" odł.";}
+        String next(){return level()==6?Mastery.Reward.next(mastery()):unlock(level()+1)+" • "+rank.price()+" odł.";}
     }
 
     static boolean weapon(Relic type){return type==Relic.OSTRZE||type==Relic.KUSZA||type==Relic.KOSTUR;}
@@ -93,14 +80,14 @@ final class Tempering implements Listener {
         var data=stack.getPersistentDataContainer();
         String id=data.get(SERIAL,PersistentDataType.STRING);
         if(id==null||id.isBlank())return null;
-        if(!data.has(RANK))return new Weapon(type,id,LEGACY,0,0);
+        if(!data.has(RANK))return new Weapon(type,id,WeaponRank.legacy(type.style()),0,0);
         try{
             int level=data.getOrDefault(RANK,PersistentDataType.INTEGER,0);
             int points=data.getOrDefault(POINTS,PersistentDataType.INTEGER,0);
             Path choice=Path.valueOf(data.getOrDefault(SPEC,PersistentDataType.STRING,"NONE"));
-            if(!data.has(VERSION))points=WeaponRank.migrate(level,points);
+            int version=data.getOrDefault(VERSION,PersistentDataType.INTEGER,data.getOrDefault(PREVIOUS,PersistentDataType.INTEGER,1));
             int xp=level==6?Math.clamp(data.getOrDefault(XP,PersistentDataType.INTEGER,0),0,1000):0;
-            return new Weapon(type,id,new WeaponRank(level,points,choice),Rune.active(stack),xp);
+            return new Weapon(type,id,WeaponRank.restore(type.style(),version,level,points,choice),Rune.active(stack),xp);
         }catch(IllegalArgumentException ex){return null;}
     }
     static Weapon hand(Player p){return read(p.getInventory().getItemInMainHand());}
@@ -110,6 +97,7 @@ final class Tempering implements Listener {
     static void describe(ItemStack stack,WeaponRank rank){
         Weapon before=read(stack);
         if(before==null)return;
+        if(before.type.style()!=rank.style())throw new IllegalArgumentException("Wrong weapon style");
         Weapon w=new Weapon(before.type,before.id,rank,before.runes,before.xp);
         stack.editMeta(meta->{
             var data=meta.getPersistentDataContainer();
@@ -119,7 +107,7 @@ final class Tempering implements Listener {
             if(old!=null)lore.addAll(old.subList(0,Math.min(3,old.size())));
             while(lore.size()<3)lore.add(Component.empty());
             lore.add(line("◆  POZIOM "+ROMAN[w.level()]+" • "+TITLES[w.level()]+"  ◆",GOLD));
-            lore.add(line(w.unlock(Math.min(5,w.level())),AQUA));
+            lore.add(line(w.mastery()>=30?"✧ "+(w.hunter()?"Pieczęć Łowcy":"Pieczęć Żniwiarza")+" • "+w.unlock(5):w.unlock(Math.min(5,w.level())),AQUA));
             lore.add(line(w.objective(),0xffefbf));
             lore.add(line(rank.ready()?"✓ Misja wykonana • odwiedź kowala":w.progress(),rank.ready()?0x68f595:GRAY));
             lore.add(line(w.next(),GOLD));
@@ -127,8 +115,9 @@ final class Tempering implements Listener {
             lore.add(line(w.level()==6?w.evolution(w.hunter()):"/rezonans ulepsz",AQUA));
             if(old!=null&&old.size()>oldSize)lore.addAll(old.subList(oldSize,old.size()));
             meta.lore(lore);
-            if(w.level()==6)data.remove(Relic.key("trial_victims"));
-            data.set(VERSION,PersistentDataType.INTEGER,2);
+            data.remove(Relic.key("trial_victims"));
+            data.remove(PREVIOUS);
+            data.set(VERSION,PersistentDataType.INTEGER,SCHEMA);
             if(w.mastery()>=10&&meta.displayName()!=null)
                 meta.displayName(meta.displayName().color(net.kyori.adventure.text.format.TextColor.color(w.reaper()?0xff75b9:0xffce63)));
             data.set(RANK,PersistentDataType.INTEGER,w.level());
@@ -138,107 +127,13 @@ final class Tempering implements Listener {
         });
     }
 
-    // One credit per triggering action, even for penetrating arrows, volleys and area attacks.
-    void credit(Player p,Weapon fired,Task task,Entity target){
-        if(target instanceof Player||fired==null||fired.rank.task()!=task||fired.rank.ready()||!Forge.tester(p)
-                ||target.getScoreboardTags().stream().anyMatch(t->t.startsWith("rytm_")))return;
-        if(!p.isOnline()||p.getGameMode()==GameMode.SPECTATOR)return;
-        var inv=p.getInventory();
-        for(int i=0;i<36;i++){
-            var stack=inv.getItem(i);
-            if(stack==null||stack.getType()!=fired.type.type)continue;
-            Weapon now=read(stack);
-            if(now==null||!now.id.equals(fired.id)||now.level()!=fired.level())continue;
-            WeaponRank next=now.rank.credit(task);
-            if(next==now.rank)return;
-            describe(stack,next);
-            if(next.ready()){
-                p.sendMessage("§6✦ "+now.type.name+" • Misja wykonana! §b/rezonans ulepsz §7• "+next.price()+" odłamków");
-                p.playSound(p.getLocation(),Sound.ENTITY_PLAYER_LEVELUP,.7f,1.3f);
-            }else if(next.points()==1||next.points()%2==0){
-                Forge.hud(p,now.objective()+" • "+next.points()+"/"+next.goal());
-            }
-            return;
-        }
-    }
-
-    private record Trial(String serial,int until){}
-    private final Map<UUID,Trial> trials=new HashMap<>();
-    private record Hunt(Weapon weapon,UUID owner,int until){}
-    private final Map<UUID,Map<UUID,Hunt>> hunts=new HashMap<>();
-
-    boolean trial(Player p,Weapon w,LivingEntity target){
-        if(w.level()!=5||target instanceof Player)return false;
-        Trial trial=trials.get(p.getUniqueId());
-        if(trial==null||trial.until<forge.tick||!trial.serial.equals(w.id)){
-            Forge.hud(p,"Uruchom próbę u kowala • /rezonans misje");return false;
-        }
-        var id=target.getUniqueId().toString();
-        var key=Relic.key("trial_victims");
-        for(var item:p.getInventory().getStorageContents()){
-            if(item==null||item.getType()!=w.type.type)continue;
-            var current=read(item);
-            if(current==null||!w.id.equals(current.id)||current.level()!=5||current.rank.ready())continue;
-            String previous=item.getPersistentDataContainer().getOrDefault(key,PersistentDataType.STRING,"");
-            if(previous.contains(id))return false;
-            item.editMeta(meta->meta.getPersistentDataContainer().set(key,PersistentDataType.STRING,previous+id+";"));
-            credit(p,w,Task.ULTIMATE,target);
-            return true;
-        }
-        return false;
-    }
-    void hit(Player p,Weapon w,Entity target,Task action){
-        if(w==null||!(target instanceof LivingEntity mob)||target instanceof Player||
-            target.getScoreboardTags().stream().anyMatch(t->t.startsWith("rytm_")))return;
-        if(w.level()==2||w.level()==3){credit(p,w,action,target);return;}
-        boolean boss=Ascension.boss(mob);
-        if(w.level()==5||w.level()==4&&!boss)return;
-        hunts.computeIfAbsent(target.getUniqueId(),k->new HashMap<>()).put(p.getUniqueId(),
-            new Hunt(w,p.getUniqueId(),forge.tick+(boss?600:100)));
-    }
-    void victory(LivingEntity victim,Player killer){
-        UUID id=victim.getUniqueId();
-        boolean boss=Ascension.boss(victim);
-        Location at=victim.getLocation();
-        // Lethal spell damage returns after the synchronous death event.
-        Bukkit.getScheduler().runTask(forge.plugin,()->{
-            var participants=hunts.remove(id);
-            if(participants==null)return;
-            for(var h:participants.values()){
-                Player p=Bukkit.getPlayer(h.owner);
-                if(p==null||!Forge.tester(p)||p.getWorld()!=at.getWorld()||p.isDead()||
-                   forge.tick>h.until+1||(!boss&&killer!=p)||p.getLocation().distanceSquared(at)>6400)continue;
-                if(h.weapon.level()==6)award(p,h.weapon,boss,at);
-                else credit(p,h.weapon,boss&&h.weapon.level()==4?Task.HUNT:Task.HIT,victim);
-            }
-        });
-    }
-    private void award(Player p,Weapon fired,boolean boss,Location at){
-        for(ItemStack item:p.getInventory().getStorageContents()){
-            if(item==null||item.getType()!=fired.type.type)continue;
-            Weapon now=read(item);
-            if(now==null||now.level()!=6||!now.id.equals(fired.id))continue;
-            if(now.mastery()>=75&&!forge.quiet.contains(p.getUniqueId())){
-                Fx.ring(at.clone().add(0,.35,0),.85,18,Fx.GOLD);
-                forge.eclipse.emblem(p,at.clone().add(0,1,0),"gate",10,1.3,false);
-            }
-            if(now.xp>=1000)return;
-            int xp=WeaponRank.reward(now.xp,boss);
-            setXp(item,xp);
-            if(WeaponRank.mastery(xp)>now.mastery()){
-                p.sendMessage("§6✦ "+now.type.name+" • Mistrzostwo "+WeaponRank.mastery(xp)+"/100");
-                p.playSound(p.getLocation(),Sound.ENTITY_PLAYER_LEVELUP,.5f,1.6f);
-            }
-            return;
-        }
-    }
     static void setXp(ItemStack item,int xp){
         item.editMeta(meta->meta.getPersistentDataContainer().set(XP,PersistentDataType.INTEGER,xp));
         describe(item,read(item).rank());
     }
     void rename(Player p,String[] args){
         Weapon w=hand(p);
-        if(w==null||w.mastery()<100){p.sendMessage("§eWymagane mistrzostwo 100.");return;}
+        if(w==null||w.mastery()<50){p.sendMessage("§eWymagane mistrzostwo 50.");return;}
         String name=String.join(" ",Arrays.copyOfRange(args,1,args.length)).strip();
         if(name.isBlank()||name.length()>28||!name.chars().allMatch(c->Character.isLetterOrDigit(c)||" -_'".indexOf(c)>=0)){
             p.sendMessage("§e/rezonans nazwa <1–28 liter, cyfr, spacji lub - _ '>");return;
@@ -246,33 +141,28 @@ final class Tempering implements Listener {
         p.getInventory().getItemInMainHand().editMeta(meta->meta.displayName(line("✦ "+name,w.reaper()?0xff75b9:GOLD)));
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
-    public void death(EntityDeathEvent e){
-        if(e.getEntity() instanceof Enemy&&(e.getEntity().getKiller()!=null||hunts.containsKey(e.getEntity().getUniqueId())))victory(e.getEntity(),e.getEntity().getKiller());
-    }
-    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void draw(org.bukkit.event.player.PlayerItemHeldEvent e){
         Player p=e.getPlayer();
         var w=read(p.getInventory().getItem(e.getNewSlot()));
-        if(w==null||w.mastery()<50||!Forge.tester(p)||!forge.ready(p,"draw")||forge.quiet.contains(p.getUniqueId()))return;
+        if(w==null||w.mastery()<5||!Forge.tester(p)||!forge.ready(p,"draw")||forge.quiet.contains(p.getUniqueId()))return;
         forge.cd(p,"draw",20);
-        forge.eclipse.run(p,1,10,i->{
+        if(w.mastery()>=15)p.playSound(p.getLocation(),Sound.BLOCK_AMETHYST_BLOCK_CHIME,.4f,w.hunter()?1.5f:.85f);
+        forge.eclipse.run(p,1,w.mastery()>=50?10:1,i->{
             var current=hand(p);
-            if(current!=null&&w.id.equals(current.id))Fx.ring(p.getLocation().add(0,.3+i*.14,0),1-i*.085,12,Fx.GOLD);
+            if(current==null||!w.id.equals(current.id)||forge.quiet.contains(p.getUniqueId()))return;
+            if(w.mastery()<50)Motion.sparks(p.getLocation().add(0,1,0),p.getEyeLocation().getDirection(),5,w.hunter());
+            else Fx.ring(p.getLocation().add(0,.3+i*.14,0),1-i*.085,12,w.reaper()?Fx.UV:Fx.GOLD);
         });
-    }
-    void tick(){
-        if(forge.tick%100!=0)return;
-        hunts.values().removeIf(map->{map.values().removeIf(h->h.until<forge.tick);return map.isEmpty();});
-        trials.values().removeIf(t->t.until<forge.tick);
     }
     private static final class Bench implements InventoryHolder {
         final Weapon weapon;
         final int slot;
         final Inventory inventory;
         boolean used;
+        Path confirming;
         Bench(Weapon w,int slot){
             weapon=w;this.slot=slot;
-            inventory=Bukkit.createInventory(this,36,Component.text("Kowal • "+w.type.name));
+            inventory=Bukkit.createInventory(this,45,Component.text("Kuźnia • "+w.type.name));
         }
         public Inventory getInventory(){return inventory;}
     }
@@ -294,8 +184,8 @@ final class Tempering implements Listener {
         p.sendMessage("§dTryb lokalny • 64 odłamki do testów awansu.");
     }
     private void extras(Player p,Bench b,int slot){
-        boolean heart=slot==27;
-        if(!heart&&(slot<29||slot>33))return;
+        boolean heart=slot==36;
+        if(!heart&&(slot<38||slot>42))return;
         b.used=true;
         Bukkit.getScheduler().runTask(forge.plugin,()->{
             if(!p.isOnline()||!Forge.tester(p)||p.getOpenInventory().getTopInventory()!=b.inventory)return;
@@ -311,7 +201,7 @@ final class Tempering implements Listener {
                 if(!plan.withdraw(price,currency::isShard)){p.sendMessage("§cPotrzebujesz 512 odłamków.");return;}
                 if(!plan.add(Artifacts.heart(),1)){p.sendMessage("§cZwolnij miejsce w plecaku.");return;}
             }else{
-                Rune r=Rune.values()[slot-29];
+                Rune r=Rune.values()[slot-38];
                 var item=inv.getItemInMainHand().clone();
                 int owned=Rune.flags(item,"unlocked"), active=Rune.active(item);
                 int next=Rune.toggle(active,r);
@@ -337,6 +227,30 @@ final class Tempering implements Listener {
             else open(p);
         });
     }
+    private ItemStack specialization(Weapon w,Path path){
+        boolean hunter=path==Path.HUNTER;
+        var item=icon(w.type.type,(hunter?"Łowca":"Żniwiarz")+(w.level()==6?" • zmiana": " • "+w.rank.price()+" odł."),
+            hunter?GOLD:AQUA,w.evolution(hunter),
+            hunter?"Finał • +25% na bossów, +10% na elity":"Finał • +15% na zwykłych wrogów",
+            hunter?"Premia podlega limitowi obrażeń":"Większy obszar lub dodatkowy cel salwy",
+            "Jedna zmiana przed mistrzostwem 10","Kliknij, aby przejrzeć wybór");
+        var preview=new Weapon(w.type,w.id,new WeaponRank(w.rank.style(),6,0,path),w.runes,w.xp);
+        item.editMeta(meta->meta.setItemModel(preview.model(w.base(),false)));
+        return item;
+    }
+    private void cards(Inventory inv,ItemStack stack,Weapon w){
+        var style=w.rank.style();
+        var daily=WeaponJournal.daily(stack,style);
+        for(var card:Mastery.Card.values()){
+            boolean done=daily.count(card)==card.goal(style);
+            boolean locked=w.level()<6||w.mastery()==100;
+            var material=locked?Material.GRAY_DYE:done?Material.LIME_DYE:Material.PAPER;
+            inv.setItem(28+card.ordinal()*3,icon(material,card.label(style),done?AQUA:GOLD,
+                locked?(w.level()<6?"Dostępne od poziomu VI":"Osiągnięto maksimum PD"):
+                (done?"✓ Ukończono":daily.count(card)+" / "+card.goal(style))+" • +"+card.xp+" PD",
+                "Wyzwania • "+daily.earned(style)+"/50 PD","Odnowienie o północy • Warszawa"));
+        }
+    }
     void open(Player p){
         Weapon w=hand(p);
         if(!Forge.tester(p))return;
@@ -344,29 +258,51 @@ final class Tempering implements Listener {
         var bench=new Bench(w,p.getInventory().getHeldItemSlot());
         var inv=bench.inventory;
         int balance=Arrays.stream(p.getInventory().getStorageContents()).filter(currency::isShard).mapToInt(ItemStack::getAmount).sum();
-        inv.setItem(4,p.getInventory().getItemInMainHand().clone());
+        var stack=p.getInventory().getItemInMainHand();
+        inv.setItem(1,icon(Material.WRITTEN_BOOK,"Historia • "+w.type.name,AQUA,WeaponJournal.lines(stack,w)));
+        inv.setItem(4,stack.clone());
+        var rewards=Arrays.stream(Mastery.Reward.values()).map(r->(w.mastery()>=r.level?"✓ ":"◇ ")+r.label()).toArray(String[]::new);
+        inv.setItem(7,icon(Material.NETHER_STAR,"Mistrzostwo • "+w.mastery()+"/100",GOLD,rewards));
+        cards(inv,stack,w);
         for(int i=1;i<=6;i++){
             boolean unlocked=w.level()>=i;
             inv.setItem(i+9,icon(unlocked?Material.LIME_STAINED_GLASS_PANE:i==w.level()+1?Material.ORANGE_STAINED_GLASS_PANE:Material.GRAY_STAINED_GLASS_PANE,
                 ROMAN[i]+" • "+TITLES[i]+" • "+w.unlock(i),unlocked?AQUA:GOLD,unlocked?"Odblokowano":"Wymaga poprzedniego poziomu"));
         }
-        inv.setItem(19,icon(Material.WRITABLE_BOOK,w.objective(),AQUA,w.progress(),"Widmo treningowe nie liczy się do misji."));
-        inv.setItem(25,icon(Material.AMETHYST_SHARD,"Odłamki • "+balance,GOLD,"Koszt awansu • "+w.rank.price()));
-        if(w.level()==6)inv.setItem(22,icon(Material.NETHER_STAR,w.progress(),GOLD,w.evolution(w.hunter()),
-            "10 • kolor nazwy     25 • smuga","50 • dobycie     75 • pokonanie wroga","100 • model i /rezonans nazwa <tekst>",w.next()));
-        else if(w.level()==5&&!w.rank.ready())inv.setItem(22,icon(Material.CLOCK,"Rozpocznij próbę kowala",GOLD,
-            "Traf 3 różne potwory trzema finałami","180 s • Shift + F • kliknij, aby zacząć","Zachowujesz ukończone etapy",w.progress()));
-        else if(!w.rank.ready())inv.setItem(22,icon(Material.BARRIER,"Dokończ misję",0xff8877,w.progress(),w.next()));
+        String hint=switch(w.level()){
+            case 3 -> w.type==Relic.KUSZA?"5 trafień z 12+ bloków, potem 3 rykoszety":"Każdy atak liczy się raz";
+            case 4 -> "Pokonaj bossa w ciągu 30 s od techniki";
+            case 5 -> w.rank.style().trial+" • 180 s";
+            case 6 -> "Zwykły +1 • elita +3 • boss +15 / 25 / 40 PD";
+            default -> "Widma treningowe i gracze nie dają postępu";
+        };
+        inv.setItem(19,icon(Material.WRITABLE_BOOK,w.objective(),AQUA,w.progress(),hint));
+        int missing=Math.max(0,w.rank.price()-balance);
+        inv.setItem(25,icon(Material.AMETHYST_SHARD,"Odłamki • "+balance,GOLD,
+            w.level()==6?"Osiągnięto poziom VI":"Koszt awansu • "+w.rank.price(),missing>0?"Brakuje • "+missing:""));
+        if(w.level()==6){
+            inv.setItem(22,icon(Material.EXPERIENCE_BOTTLE,w.progress(),GOLD,w.evolution(w.hunter()),
+                w.next(),w.mastery()>=50?"/rezonans nazwa <tekst>":"Własna nazwa od mistrzostwa 50"));
+            if(w.rank.canSwitch(w.xp,WeaponJournal.switched(stack)))
+                inv.setItem(23,specialization(w,w.hunter()?Path.REAPER:Path.HUNTER));
+            else inv.setItem(23,icon(Material.TRIPWIRE_HOOK,"Specjalizacja utrwalona",GRAY,w.objective()));
+        }else if(w.level()==5&&!w.rank.ready()){
+            int left=forge.progress.seconds(p,w);
+            var style=w.rank.style();
+            inv.setItem(22,icon(Material.CLOCK,style.trial,GOLD,
+                "1 • "+style.trialStep(0),"2 • "+style.trialStep(1),"3 • "+style.trialStep(2),
+                left>0?"Pozostało "+left+" s • wróć do walki":"Kliknij, aby rozpocząć • 180 s","Etapy zapisują się na broni",w.progress()));
+        }else if(!w.rank.ready())inv.setItem(22,icon(Material.BARRIER,"Dokończ misję",0xff8877,w.progress(),w.next()));
         else if(w.level()<5)inv.setItem(22,icon(Material.ANVIL,"Przekuj • "+w.rank.price()+" odłamków",GOLD,w.next(),"Kliknij lewym przyciskiem, aby zapłacić."));
         else{
-            inv.setItem(21,icon(Material.NETHERITE_AXE,"Łowca • 512 odłamków",GOLD,w.evolution(true),"+25% obrażeń finału przeciw bossom","Wybór na stałe • kliknij, aby zapłacić"));
-            inv.setItem(23,icon(Material.DIAMOND_HOE,"Żniwiarz • 512 odłamków",AQUA,w.evolution(false),"+15% obrażeń finału przeciw zwykłym mobom","Większy obszar lub dodatkowy cel salwy","Wybór na stałe • kliknij, aby zapłacić"));
+            inv.setItem(21,specialization(w,Path.HUNTER));
+            inv.setItem(23,specialization(w,Path.REAPER));
         }
-        inv.setItem(27,Artifacts.heartIcon());
+        inv.setItem(36,Artifacts.heartIcon());
         int owned=Rune.flags(inv.getItem(4),"unlocked");
         for(var rune:Rune.values()){
             boolean on=w.has(rune);
-            inv.setItem(29+rune.ordinal(),icon(on?Material.LIME_DYE:rune.in(owned)?Material.AMETHYST_SHARD:Material.ECHO_SHARD,
+            inv.setItem(38+rune.ordinal(),icon(on?Material.LIME_DYE:rune.in(owned)?Material.AMETHYST_SHARD:Material.ECHO_SHARD,
                 rune.title+(on?" • aktywna":""),on?AQUA:GOLD,rune.info,
                 rune==Rune.ECHO||rune==Rune.OFFERING?switch(w.type){
                     case OSTRZE -> "Fala • PPM";
@@ -387,18 +323,35 @@ final class Tempering implements Listener {
         if(b.used||!(e.getWhoClicked() instanceof Player p)||!Forge.tester(p)||e.getClick()!=ClickType.LEFT
                 ||!e.getCursor().getType().isAir())return;
         int slot=e.getRawSlot();
-        if(slot>=27){extras(p,b,slot);return;}
-        if(slot==22&&b.weapon.level()==5&&!b.weapon.rank.ready()&&b.weapon.equals(hand(p))){
+        if(slot<0||slot>=b.inventory.getSize())return;
+        if(slot>=36){extras(p,b,slot);return;}
+        if(!b.weapon.equals(hand(p))||p.getInventory().getHeldItemSlot()!=b.slot){
+            p.sendMessage("§cBroń się zmieniła. Otwórz kuźnię ponownie.");return;
+        }
+        if(slot==22&&b.weapon.level()==5&&!b.weapon.rank.ready()){
             b.used=true;
-            trials.put(p.getUniqueId(),new Trial(b.weapon.id,forge.tick+3600));
-            p.closeInventory();
-            p.sendMessage("§6Próba kowala • 180 s • traf różne potwory finałem Shift + F. Etapy zapisują się na broni.");
+            Bukkit.getScheduler().runTask(forge.plugin,()->{
+                if(!p.isOnline()||!Forge.tester(p)||p.getOpenInventory().getTopInventory()!=b.inventory)return;
+                p.closeInventory();
+                if(b.weapon.equals(hand(p))&&forge.progress.seconds(p,b.weapon)==0)forge.progress.begin(p,b.weapon);
+            });
             return;
         }
-        if(!b.weapon.rank.ready())return;
-        if(b.weapon.level()==5?slot!=21&&slot!=23:slot!=22)return;
+        boolean respec=b.weapon.level()==6;
+        if(respec){
+            if(!b.weapon.rank.canSwitch(b.weapon.xp,WeaponJournal.switched(p.getInventory().getItemInMainHand())))return;
+        }else if(!b.weapon.rank.ready())return;
+        if(b.weapon.level()>=5&&(slot==23||!respec&&slot==21)){
+            b.confirming=respec?(b.weapon.hunter()?Path.REAPER:Path.HUNTER):slot==21?Path.HUNTER:Path.REAPER;
+            String name=b.confirming==Path.HUNTER?"Łowca":"Żniwiarz";
+            b.inventory.setItem(22,icon(Material.ANVIL,"Potwierdź • "+name,GOLD,
+                respec?"Bezpłatnie • zużyjesz jedyną zmianę":"Koszt • "+b.weapon.rank.price()+" odłamków",
+                "Zamknij kuźnię, aby anulować"));
+            return;
+        }
+        if(slot!=22||b.weapon.level()>=5&&b.confirming==null)return;
         b.used=true;
-        Path choice=slot==21?Path.HUNTER:slot==23?Path.REAPER:Path.NONE;
+        Path choice=b.confirming==null?Path.NONE:b.confirming;
         Bukkit.getScheduler().runTask(forge.plugin,()->{
             if(!p.isOnline()||!Forge.tester(p)||p.getOpenInventory().getTopInventory()!=b.inventory)return;
             p.closeInventory();
@@ -407,16 +360,19 @@ final class Tempering implements Listener {
                 p.sendMessage("§cBroń się zmieniła. Otwórz kuźnię ponownie.");return;
             }
             var upgraded=inv.getItemInMainHand().clone();
-            var rank=b.weapon.rank.advance(choice);
+            boolean used=WeaponJournal.switched(upgraded);
+            if(respec&&!b.weapon.rank.canSwitch(b.weapon.xp,used))return;
+            var rank=respec?b.weapon.rank.switchPath(b.weapon.xp,used):b.weapon.rank.advance(choice);
+            if(respec)WeaponJournal.lockPath(upgraded);
             describe(upgraded,rank);
             var plan=new InventoryStorage(inv);
             int price=b.weapon.rank.price();
-            if(!plan.withdraw(price,currency::isShard)){
+            if(price>0&&!plan.withdraw(price,currency::isShard)){
                 p.sendMessage("§cPotrzebujesz "+price+" odłamków. Postęp został zachowany.");return;
             }
             if(!plan.replace(b.slot,inv.getItemInMainHand(),upgraded))return;
             plan.commit();
-            transactions.logPurchase(p,"awans_"+b.weapon.type.name()+"_"+rank.level()+"_"+choice,price,1);
+            if(price>0)transactions.logPurchase(p,"awans_"+b.weapon.type.name()+"_"+rank.level()+"_"+choice,price,1);
             p.playSound(p.getLocation(),Sound.BLOCK_ANVIL_USE,.62f,1.4f);
             p.playSound(p.getLocation(),Sound.UI_TOAST_CHALLENGE_COMPLETE,.56f,1.3f);
             Fx.ring(p.getLocation().add(0,1,0),1.6,42,Fx.GOLD);

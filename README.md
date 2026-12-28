@@ -55,7 +55,11 @@ Wiersze od góry pokazują poziom I, poziom V, Łowcę VI, Żniwiarza VI oraz Ł
 
 </details>
 
-**Mistrzostwo odblokujesz na VI poziomie.** Każde 10 PD daje jeden poziom. Na 10 zmienia się kolor nazwy, na 25 ślad ataku, na 50 animacja dobycia, a na 75 efekt pokonania przeciwnika. Przy 100 dostajesz nowy model i możesz nazwać broń. Żaden z tych progów nie podnosi obrażeń.
+### Szlaki mistrzostwa
+
+**Każda broń ma własną próbę.** Miecz przebija grupy, kusza wymaga rykoszetu, a kostur pozwala odesłać przechwycony pocisk. Zakup kosztuje 384 odłamki, razem z awansami do VI wydasz 1280. Poziom VI daje wybór specjalizacji i jedną darmową zmianę przed mistrzostwem 10.
+
+Na VI odblokujesz trzy dzienne wyzwania warte łącznie 50 dodatkowych PD. Co 10 PD rośnie mistrzostwo, aż do poziomu 100. Wśród 14 nagród są własna nazwa od 50 i model mistrza na 100. Żadna nie zwiększa obrażeń. [Misje, ceny, historia broni i procedura pomiaru](docs/Misje-broni.md)
 
 **Od poziomu V masz jeden pasek energii i trzy finały.** Trafiaj potwory, a przy 100% weź wybraną broń do głównej ręki, wyceluj i naciśnij **Shift + F**. Zmiana broni zachowuje energię. W trakcie ładowania możesz więc zacząć mieczem i skończyć kuszą.
 
@@ -88,7 +92,9 @@ Wartości podano przed redukcją obrażeń. [Zobacz też obracający się totem 
 | `/rezonans mistrzowie` | Sześć broni VI o mistrzostwie 100. Zostaw miejsce na broń i strzały. |
 | `/rezonans energia` | Dodaj 100 energii broni V lub VI poza blokadą po finale. |
 | `/rezonans mistrzostwo` | Postęp trzymanej broni, próba kowala i runy |
-| `/rezonans nazwa <tekst>` | Własna nazwa przy mistrzostwie 100 |
+| `/rezonans nazwa <tekst>` | Własna nazwa od mistrzostwa 50 |
+| `/rezonans historia` i `/rezonans wyzwania` | Historia egzemplarza i trzy karty dzienne w kuźni |
+| `/rezonans pomiar start` i `/rezonans pomiar stop` | Lokalny pomiar rozwoju wybranego egzemplarza |
 | `/rezonans pokazowe` | Trzy bronie V poziomu. Przy 100% energii użyj Shift + F. |
 | `/rezonans set` | 13 przedmiotów i przy wolnym miejscu 32 strzały. Przytrzymaj PPM, aby naciągnąć kuszę, a następnie kliknij PPM, aby wystrzelić |
 | `/rezonans proba` | Widmo do testów broni. Machanie w powietrzu nie powinno ładować miecza |
