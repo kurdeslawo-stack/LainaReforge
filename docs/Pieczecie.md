@@ -1,6 +1,8 @@
 # Pieczęcie • klątwy, duety i muzeum
 
-Wymagany jest plugin z tej gałęzi, Paper 26.3, `local-pilot: true` i uprawnienie `lainareforge.admin`. Zainstaluj [Pieczecie-26.3.zip](../forgepack/Pieczecie-26.3.zip) nad dotychczasową paczką Rezonansu. Przy budowaniu całej paczki z nowego `forgepack/build.py` pieczęcie są już w środku. Sam ZIP zawiera modele i tekstury, mechaniki działają w pluginie.
+[Zobacz pięć pieczęci w animacji 3D](pieczecie.gif) · [Próby kowala](Misje-broni.md#próby-kowala)
+
+Do testów potrzebujesz [aktualnej kompilacji pluginu](../README.md#budowanie), Paper 26.3, `local-pilot: true` i uprawnienia `lainareforge.admin`. Zainstaluj [Pieczecie-26.3.zip](../forgepack/Pieczecie-26.3.zip) nad dotychczasową paczką Rezonansu. Przy budowaniu całej paczki z nowego `forgepack/build.py` pieczęcie są już w środku. Sam ZIP zawiera modele i tekstury, mechaniki działają w pluginie.
 
 ## Klątwy • /rezonans klatwy
 

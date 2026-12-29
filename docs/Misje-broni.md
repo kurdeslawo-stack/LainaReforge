@@ -1,6 +1,6 @@
 # Szlaki mistrzostwa • broń Rezonansu
 
-Pilotaż wymaga `local-pilot` i uprawnienia `lainareforge.admin`. Zmiany dotyczą trzech broni Rezonansu. Obecne nagrania pokazują wcześniejszą wersję.
+Pilotaż wymaga `local-pilot` i uprawnienia `lainareforge.admin`. [Animacja modeli trzech broni](proby-kowala.gif) przedstawia aktualne próby. Nagrania walki w Minecrafcie pokazują wcześniejszą wersję.
 
 **Pierwsze kroki.** Kup broń u kowala przez `/reforge sklep` za 384 odłamki. Trzymaj ją w głównej ręce i otwórz `/rezonans misje`. Po zaliczeniu celu kliknij kowadło w tej samej kuźni. Zakup i pięć awansów kosztują **1280 odłamków**. Z dwiema runami i Sercem Odlewnika koszt wynosi 2048. Ceny i progi służą do testów.
 

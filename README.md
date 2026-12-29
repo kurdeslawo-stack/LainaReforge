@@ -1,19 +1,35 @@
 # LainaReforge
 
-Plugin do recyklingu przedmiotów na Lainie. Gracz oddaje zatwierdzone przedmioty u kowala, dostaje odłamki i wydaje je w sklepie. Osobny tryb testowy udostępnia zestaw Rezonansu, walkę z Odlewnikiem i totem Dług Śmierci.
+U kowala na Lainie wymieniasz zatwierdzone przedmioty na odłamki. W trybie testowym rozwijasz broń Rezonansu, łączysz siły z drugim graczem i walczysz z Odlewnikiem.
 
-**Wersja do testów • Paper 26.3 • Java 25**  
-[Pobierz pakiet testowy ZIP](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.4/LainaReforge-26.3.zip) · [Mechaniki i sterowanie](forgepack/README.md) · [Panel wycen](INSTRUKCJA.md)
+**Wersja do testów • Paper 26.3 • Java 25**
 
-[Walka](#walka-w-minecrafcie) · [Modele i tekstury](#arsenał-rezonansu) · [Misje i mistrzostwo](docs/Misje-broni.md) · [Pokaz zbroi i totemu](#egida-i-dług-śmierci)
+[Próby kowala](#próby-kowala) · [Walka](#walka-w-minecrafcie) · [Arsenał](#arsenał-rezonansu) · [Egida i totem](#egida-i-dług-śmierci) · [Instalacja](#pierwsze-uruchomienie) · [Sterowanie](forgepack/README.md) · [Wyceny](INSTRUKCJA.md)
 
-## Pieczęcie • pilotaż
+## Pieczęcie Rezonansu
 
-W kuźni możesz nałożyć Krwawy Pakt lub Niestabilność na broń V+. Z drugim graczem połącz dwie techniki na tym samym wrogu. W muzeum sprawdzisz znalezione przedmioty i otworzysz powiązane strony wiki.
+[**Obejrzyj cały pokaz w MP4**](https://github.com/kurdeslawo-stack/LainaReforge/raw/main/docs/rezonans-pokaz.mp4) · 32,5 s · 720 × 900 · 30 kl./s · bez dźwięku
+
+![Trzy bronie Rezonansu, Krwawy Pakt, Niestabilność, Łuk słoneczny, Ognisty wir, Pole burzowe i muzeum](docs/pieczecie.gif)
+
+Oba GIF-y i film to animacje 3D modeli z paczki. Scenografia kuźni i układ eksponatów powstały na potrzeby pokazu. [Nagrania z gry](#walka-w-minecrafcie) pochodzą z wcześniejszych wersji.
+
+| Od | Co możesz zrobić w grze |
+| --- | --- |
+| 0:03 | **Klątwy** • Na broni V lub VI wybierz mocniejszy finał za dwa serca albo wcześniejszy finał z dłuższą przerwą w ładowaniu. |
+| 0:10 | **Duety** • Trafcie tego samego przeciwnika w ciągu 2 s technikami dwóch różnych broni. Oboje dostaniecie premię zależną od pary. |
+| 0:19 | **Muzeum** • Wpisz `/rezonans muzeum` i kliknij lunetę. Sprawdzisz kolekcję bez oddawania przedmiotów. |
+| 0:22 | **Próby kowala** • Zobacz, czym różnią się zadania miecza, kuszy i kostura. |
 
 [Instrukcja i warunki duetów](docs/Pieczecie.md) · [Nakładka z pięcioma modelami](forgepack/Pieczecie-26.3.zip)
 
-Nowe mechaniki wymagają JAR-a z tej gałęzi. Pakiet testowy `test-26.3.4` i nagrania poniżej pochodzą ze starszej wersji.
+## Próby kowala
+
+Na poziomie V kliknij zegar w kuźni. Masz 180 sekund na trzy etapy. Gdy czas minie, kliknij zegar ponownie. Broń zachowa zaliczone etapy. Animacja pokazuje zmianę modelu przy pełnej energii, a podpisy opisują drugi etap każdej próby.
+
+![Pożeracz Słońc, Serce Burzy i Berło Osobliwości przed naładowaniem i po nim. Próby ostrza, celności i grawitacji](docs/proby-kowala.gif)
+
+[Wszystkie etapy, koszty i nagrody mistrzostwa](docs/Misje-broni.md)
 
 ## Walka w Minecrafcie
 
@@ -88,9 +104,11 @@ Wartości podano przed redukcją obrażeń. [Zobacz też obracający się totem 
 
 ## Pierwsze uruchomienie
 
-1. Rozpakuj ZIP. Przy wyłączonym serwerze testowym umieść `LainaReforge.jar` w katalogu `plugins`. Przed aktualizacją zachowaj poprzedni JAR i dane pluginu.
+**Do nowych prób, klątw, duetów i muzeum potrzebujesz [aktualnej kompilacji](#budowanie).** [Starszy pakiet testowy ZIP](https://github.com/kurdeslawo-stack/LainaReforge/releases/download/test-26.3.4/LainaReforge-26.3.zip) zawiera wersję `test-26.3.4` z nagrania walki.
+
+1. Wyłącz serwer testowy, zachowaj poprzedni JAR i dane pluginu. W katalogu `plugins` umieść tylko jedną wersję LainaReforge.
 2. Uruchom serwer raz, aby utworzyć konfigurację. Zatrzymaj go, w pliku `plugins/LainaReforge/resonance.yml` ustaw `local-pilot: true` i uruchom ponownie. Do testów potrzebujesz `lainareforge.admin`.
-3. W kliencie Minecraft Java 26.3 włącz `Rezonans-26.3.zip` na górze listy paczek zasobów. Jeżeli serwer już wysyła aktualny dodatek, pomiń ten krok.
+3. W kliencie Minecraft Java 26.3 włącz aktualny `Rezonans-26.3.zip` na górze listy paczek zasobów. Przy starszej paczce umieść nad nią [nakładkę pieczęci](forgepack/Pieczecie-26.3.zip). Jeżeli serwer już wysyła aktualny dodatek, pomiń ten krok.
 4. Wpisz `/rezonans`. Na początek odbierz zestaw i załóż cztery części zbroi przez Shift + klik.
 
 | Komenda | Co sprawdzić |
