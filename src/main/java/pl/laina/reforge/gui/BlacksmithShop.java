@@ -50,7 +50,7 @@ public final class BlacksmithShop implements Listener {
     private final List<Offer> weapons = java.util.stream.Stream.of(
             pl.laina.reforge.resonance.Relic.OSTRZE, pl.laina.reforge.resonance.Relic.KUSZA,
             pl.laina.reforge.resonance.Relic.KOSTUR)
-            .map(type -> new Offer("rezonans_"+type.name(),512,type.make())).toList();
+            .map(type -> new Offer("rezonans_"+type.name(),pl.laina.reforge.resonance.Relic.WEAPON_PRICE,type.make())).toList();
 
     private boolean weaponEnabled(Player p,Offer offer){
         return plugin.resonancePilot() && p.hasPermission("lainareforge.admin")
@@ -196,7 +196,7 @@ public final class BlacksmithShop implements Listener {
                 Offer offer=weapons.get(i);
                 if(!weaponEnabled(player,offer)||wouldRefundPrice(offer.reward(),offer.price()))continue;
                 holder.slots.put(46+i,offer);
-                inventory.setItem(46+i,icon(offer.reward(),text("Kup • 512 odłamków • poziom I",NamedTextColor.GOLD)));
+                inventory.setItem(46+i,icon(offer.reward(),text("Kup • "+offer.price()+" odłamków • poziom I",NamedTextColor.GOLD)));
             }
             inventory.setItem(51, icon(new ItemStack(Material.ANVIL), text("Misja i awans broni w ręce", NamedTextColor.GOLD)));
             inventory.setItem(53, icon(new ItemStack(Material.ECHO_SHARD), text("Rezonans • sala testowa", NamedTextColor.AQUA)));
@@ -285,7 +285,7 @@ public final class BlacksmithShop implements Listener {
             player.sendMessage(text("Masz za mało odłamków.", NamedTextColor.RED));
             return;
         }
-        if (!inventory.add(pl.laina.reforge.resonance.Relic.fresh(offer.reward()), offer.reward().getAmount())) {
+        if (!inventory.add(pl.laina.reforge.resonance.Relic.fresh(offer.reward(),player), offer.reward().getAmount())) {
             player.sendMessage(text("Zrób miejsce w ekwipunku. Odłamki nie zostały pobrane.", NamedTextColor.RED));
             return;
         }

@@ -104,7 +104,7 @@ final class Artifacts {
         Forge.hud(p,"✧ ECHO");
         fx.run(p,13,1,t->{
             if(show(p))Fx.ring(l,.65,9,Eclipse.MIST);
-            for(var m:targets)if(valid(p,m)&&m.getLocation().distanceSquared(l)<49)fx.strike(p,m,base*.5);
+            for(var m:targets)if(valid(p,m)&&m.getLocation().distanceSquared(l)<49)fx.secondary(p,w,m,base*.5);
         });
     }
     private record Swing(String id,int tick,double first,double second){}
@@ -128,7 +128,7 @@ final class Artifacts {
                     fx.cut(p,l,side,1.85);
                     p.getWorld().playSound(l,Sound.ENTITY_PLAYER_ATTACK_SWEEP,.8f,1.35f);
                 }
-                fx.strike(p,m,Math.min(6,copy*.4));
+                fx.secondary(p,w,m,Math.min(6,copy*.4));
             });
         }
     }
@@ -145,7 +145,7 @@ final class Artifacts {
         Location at=m.getEyeLocation();
         fx.run(p,2,1,t->{
             if(show(p)){fx.collapse(p,at,true);fx.cut(p,at,-1,2.7);}
-            for(var enemy:around(p,at,4))fx.strike(p,enemy,16);
+            for(var enemy:around(p,at,4))fx.secondary(p,w,enemy,16);
         });
     }
     void bolt(Player p,LivingEntity m,Weapon w,boolean big,boolean heart,boolean sniper,double amount){
@@ -158,7 +158,7 @@ final class Artifacts {
                 if(show(p))fx.lightning(p,hit,3.5);
                 for(var enemy:around(p,hit,6)){
                     if(show(p))fx.arc(hit,enemy.getEyeLocation());
-                    fx.strike(p,enemy,5);
+                    fx.secondary(p,w,enemy,5);
                 }
             });
         }
@@ -179,7 +179,7 @@ final class Artifacts {
         if(n==3)fx.run(p,12,1,t->{
             if(!valid(p,m))return;
             if(show(p))fx.lightning(p,m.getLocation(),2.4);
-            fx.strike(p,m,12);
+            fx.secondary(p,w,m,12);
         });
     }
     void ray(Player p,Weapon w){
@@ -190,13 +190,14 @@ final class Artifacts {
             boolean ended;
             public void accept(int t){
                 if(ended||t%2!=0)return;
-                if(!w.equals(Tempering.hand(p))||p.getGameMode()==GameMode.SPECTATOR){ended=true;return;}
+                var current=Tempering.hand(p);
+                if(current==null||!w.id().equals(current.id())||!w.rank().equals(current.rank())||p.getGameMode()==GameMode.SPECTATOR){ended=true;return;}
                 var aim=f.rift.aim(p,28);
                 if(aim==null)return;
                 if(show(p)){
                     if(t>0)fx.beam(p,aim.end());
                 }
-                if(t%10==0&&t>0&&aim.target()!=null)fx.strike(p,aim.target(),6);
+                if(t%10==0&&t>0&&aim.target()!=null)fx.secondary(p,w,aim.target(),6);
             }
         });
     }
@@ -212,7 +213,7 @@ final class Artifacts {
                         if(!valid(p,m)||!m.hasLineOfSight(l))return;
                         var at=l.clone().add(m.getEyeLocation().subtract(l).toVector().multiply(k/8.)).add(0,Math.sin(k*Math.PI/8)*2,0);
                         if(show(p))Fx.dot(at,0,0,0,Eclipse.MIST);
-                        if(k==8)fx.strike(p,m,10);
+                        if(k==8)fx.secondary(p,w,m,10);
                     });
                 });
             }
@@ -233,7 +234,7 @@ final class Artifacts {
             for(var at:cores){
                 if(t==31)fx.collapse(p,at,true);
                 for(var m:around(p,at,4))if(hit.add(m.getUniqueId())){
-                    if(t==31)fx.strike(p,m,24);else f.ascension.gravity(m,at,t);
+                    if(t==31)fx.secondary(p,w,m,24);else f.ascension.gravity(m,at,t);
                 }
             }
         });

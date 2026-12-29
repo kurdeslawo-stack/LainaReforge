@@ -1,6 +1,6 @@
 """Build the 26.3 overlay from the locally installed vanilla item pipeline."""
 from pathlib import Path
-import eclipse,egida,debt,icons,copy
+import eclipse,egida,debt,icons,copy,seals
 import math,json,zipfile,sys,struct,zlib,os
 root=Path(__file__).resolve().parent
 client=Path(os.environ['APPDATA'])/'.minecraft/versions/26.3/26.3.jar'
@@ -55,6 +55,7 @@ for school,colors in [('sun',eclipse.sun),('storm',eclipse.storm)]:
     put(f'assets/{ns}/textures/item/{school}.png',png(colors))
     put(f'assets/{ns}/textures/item/{school}.png.mcmeta',{'animation':{'frametime':1,'interpolate':True}})
 eclipse.install(put,ns)
+seals.install(put,ns)
 models={}
 def block(x,y,w,h,d,m,z=0,rot=0):
     a=x+8;b=y+8;u=m

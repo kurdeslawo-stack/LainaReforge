@@ -159,6 +159,7 @@ public final class RecyclerMenu {
             inventory.setItem(slot, null);
         }
         transactionLogService.logRecycle(player, result.itemAmounts(), result.totalShards());
+        if(plugin.museum()!=null)plugin.museum().recycled(player,result.itemAmounts().keySet());
         player.sendMessage(text("Przetopienie zakończone. Przedmioty: " + acceptedItemCount(result)
                 + ". Odłamki Customu: " + result.totalShards() + ".", NamedTextColor.GREEN));
         player.closeInventory();

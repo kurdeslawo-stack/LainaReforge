@@ -45,6 +45,9 @@ final class Ascension implements Listener {
     @EventHandler public void quit(PlayerQuitEvent e){reset(e.getPlayer());}
     @EventHandler public void change(PlayerChangedWorldEvent e){reset(e.getPlayer());}
     @EventHandler public void death(PlayerDeathEvent e){reset(e.getEntity());}
+    private Curse pact(Player p,Tempering.Weapon w){
+        return w==null||f.duel.joined(p)?Curse.NONE:w.curse();
+    }
     void gain(Player p,int amount){
         if(!active(p))return;
         Charge c=states.computeIfAbsent(p,k->new Charge());
@@ -53,7 +56,8 @@ final class Ascension implements Listener {
         if(c.until>f.tick||c.power>=limit)return;
         int old=c.power;
         c.power=Math.min(limit,c.power+amount);
-        if(old<100&&c.power>=100||c.power==150){
+        int required=pact(p,hand).threshold();
+        if(old<required&&c.power>=required||c.power==150){
             p.playSound(p.getLocation(),Sound.UI_TOAST_CHALLENGE_COMPLETE,.55f,1.35f);
             Forge.hud(p,"✦ "+c.power+"% • Kucnij i naciśnij F");
         }
@@ -94,6 +98,11 @@ final class Ascension implements Listener {
         var stack=p.getInventory().getItemInMainHand();
         var key=w.model(w.base(),true);
         if(!key.equals(stack.getItemMeta().getItemModel()))stack.editMeta(m->m.setItemModel(key));
+        Curse curse=pact(p,w);
+        if(curse!=Curse.NONE&&show(p)&&!p.isInvisible()&&f.tick%60==0)
+            fx.emblem(p,p.getLocation().add(0,.12,0),curse.model,24,1.4,true);
+        if(w.mastery()>=90&&show(p)&&f.tick%12==0)
+            Fx.ring(p.getEyeLocation().add(0,.52,0),.36,9,w.hunter()?Fx.GOLD:Fx.UV);
         if(w.type()==Relic.KUSZA&&show(p)&&f.tick%8==0){
             Location eye=p.getEyeLocation();
             Vector side=new Vector(Math.cos(Math.toRadians(eye.getYaw())),0,Math.sin(Math.toRadians(eye.getYaw()))).multiply(.34);
@@ -115,12 +124,15 @@ final class Ascension implements Listener {
             if(level<5)c.bar.removeAll();
             var item=Tempering.hand(p);
             if(item==null||!item.has(Rune.OVERLOAD))c.power=Math.min(c.power,100);
-            boolean full=c.power>=100;
+            Curse curse=pact(p,item);
+            boolean full=c.power>=curse.threshold();
             if(full&&level>=5)awaken(p,item);
             else cool(p.getInventory().getItemInMainHand());
             c.bar.setColor(r==Relic.OSTRZE?BarColor.YELLOW:r==Relic.KUSZA?BarColor.BLUE:BarColor.PURPLE);
             c.bar.setProgress(Math.min(1,c.power/100.));
             String label=name(r)+"  •  "+(full?c.power+"% ✦ SHIFT + F":c.power+"%")+(r==Relic.KOSTUR?"  •  Dusze "+c.souls+"/5":"");
+            if(curse!=Curse.NONE)label+=" • "+curse.name;
+            if(c.until>f.tick)label+=" • "+((c.until-f.tick+19)/20)+" s";
             if(!label.equals(c.bar.getTitle()))c.bar.setTitle(label);
             if(level>=5&&!c.bar.getPlayers().contains(p))c.bar.addPlayer(p);
             if(!show(p)||r!=Relic.KUSZA||f.tick%8!=0)continue;
@@ -139,19 +151,34 @@ final class Ascension implements Listener {
         Charge c=states.computeIfAbsent(p,k->new Charge());
         var weapon=Tempering.hand(p);
         if(weapon==null||weapon.level()<5){Forge.hud(p,"Moc specjalna • poziom V • /rezonans ulepsz");return;}
-        if(c.power<100){Forge.hud(p,name(r)+" • "+c.power+"/100 • Trafiaj potwory");return;}
+        Curse curse=pact(p,weapon);
+        if(c.power<curse.threshold()){Forge.hud(p,name(r)+" • "+c.power+"/"+curse.threshold()+" • Trafiaj potwory");return;}
         var aim=f.rift.aim(p,r==Relic.OSTRZE?12:26);
         if(aim==null||!aim.end().getBlock().isPassable())return;
         Location l=aim.end();
         if(r==Relic.KUSZA&&aim.target()==null&&(!valid(p,c.focus)||!p.hasLineOfSight(c.focus))
                 &&around(p,l,9,1).isEmpty()){Forge.hud(p,"Wyceluj w potwora");return;}
         double multiplier=weapon.has(Rune.OVERLOAD)?Rune.scale(c.power):1;
+        var plan=curse.plan(multiplier,p.getHealth(),f.debt.protectedNow(p));
+        if(!plan.allowed()){
+            Forge.hud(p,"Krwawy Pakt • wymagane ponad 4 HP i brak ochrony Długu");
+            return;
+        }
+        if(plan.hp()>0)p.setHealth(p.getHealth()-plan.hp());
         cool(p.getInventory().getItemInMainHand());
-        c.power=0;c.until=f.tick+(r==Relic.KUSZA?120:50);
+        c.power=0;c.until=f.tick+curse.lockout(r==Relic.KUSZA?120:50);
         Forge.hud(p,"✦  "+name(r).toUpperCase(Locale.ROOT)+"  ✦");
-        var cast=new Cast(weapon,multiplier);
+        var cast=new Cast(weapon,plan.scale());
+        if(curse!=Curse.NONE&&show(p)){
+            fx.emblem(p,p.getLocation().add(0,.15,0),curse.model,19,2.1,true);
+            p.playSound(p.getLocation(),Sound.BLOCK_RESPAWN_ANCHOR_CHARGE,.45f,curse==Curse.BLOOD?.65f:1.75f);
+        }
         if(show(p))p.playSound(p.getLocation(),Sound.BLOCK_AMETHYST_BLOCK_CHIME,.64f,
                 r==Relic.OSTRZE?.77f:r==Relic.KUSZA?1.64f:1.13f);
+        if(show(p)&&weapon.mastery()>=60){
+            p.playSound(p.getLocation(),Sound.BLOCK_AMETHYST_BLOCK_CHIME,.45f,1.5f);
+            p.playSound(p.getLocation(),Sound.BLOCK_AMETHYST_BLOCK_CHIME,.35f,2f);
+        }
         if(r==Relic.OSTRZE)cleave(p,l,cast);
         else if(r==Relic.KUSZA){
             if(aim.target()!=null)c.focus=aim.target();
@@ -163,6 +190,7 @@ final class Ascension implements Listener {
     }
     static boolean boss(LivingEntity m){
         return m instanceof Boss||m instanceof Warden||m instanceof ElderGuardian||m instanceof Illusioner||m.getScoreboardTags().contains("rezonans_boss")
+            ||m.getScoreboardTags().contains("rezonans_rajd")||m.getScoreboardTags().contains("rezonans_wydarzenie")
             ||m.getScoreboardTags().contains(HollowKingMeleeEvent.CARRIER_TAG);
     }
     void melee(Player p,Entity victim,boolean finisher){
@@ -178,7 +206,7 @@ final class Ascension implements Listener {
                 if(show(p)){fx.cut(p,tip,1,1.55);Motion.sparks(tip,forward,5,true);}
                 for(var nearby:around(p,tip,2,4)){
                     if(nearby==m||!p.hasLineOfSight(nearby))continue;
-                    if(fx.strike(p,nearby,5))nearby.setFireTicks(Math.max(nearby.getFireTicks(),30));
+                    if(fx.secondary(p,weapon,nearby,5))nearby.setFireTicks(Math.max(nearby.getFireTicks(),30));
                 }
                 if(valid(p,m))m.setFireTicks(Math.max(m.getFireTicks(),30));
             });
@@ -191,22 +219,21 @@ final class Ascension implements Listener {
             if(show(p))fx.cut(p,m.getEyeLocation(),-1,1.35);
             fx.run(p,11,1,t->{
                 if(!valid(p,m)||protectedMob(m)||!p.hasLineOfSight(m)||m.getHealth()>=.15*m.getAttribute(Attribute.MAX_HEALTH).getValue())return;
-                fx.strike(p,m,m.getAttribute(Attribute.MAX_HEALTH).getValue()>=150?18:Math.min(96,m.getHealth()*4+10));
+                fx.secondary(p,weapon,m,m.getAttribute(Attribute.MAX_HEALTH).getValue()>=150?18:Math.min(96,m.getHealth()*4+10));
             });
         });
     }
     private final class Cast {
         final Tempering.Weapon weapon;
         final Map<UUID,Double> spent=new HashMap<>();
-        boolean credited;
+        final Set<UUID> distinct=new HashSet<>();
         final double multiplier;
         Cast(Tempering.Weapon weapon,double multiplier){this.weapon=weapon;this.multiplier=multiplier;}
         boolean wide(){return weapon.rank().path()==WeaponRank.Path.REAPER;}
         void hit(Player p,LivingEntity target,double damage){
             boolean raid=protectedMob(target);
             boolean duel=target instanceof Player;
-            double factor=duel?1:boss(target)?weapon.rank().ultimate(multiplier,true):
-                    raid?multiplier:weapon.rank().ultimate(multiplier,false);
+            double factor=duel?1:weapon.rank().ultimate(multiplier,boss(target),raid||target.getScoreboardTags().contains("rezonans_elita"));
             double cap=Balance.allowance(duel,raid,target.getAttribute(Attribute.MAX_HEALTH).getValue(),factor);
             UUID id=target.getUniqueId();
             double used=spent.getOrDefault(id,0.);
@@ -219,14 +246,12 @@ final class Ascension implements Listener {
             double amount=Math.min(cap-used,damage*Math.min(factor,cap/total));
             if(amount<=0||!fx.abilityDamage(p,target,amount))return;
             spent.put(id,used+amount);
-            if(weapon.level()==6)f.temper.hit(p,weapon,target,WeaponRank.Task.COMPLETE);
-            if(!credited&&weapon.level()==5&&target.getScoreboardTags().stream().noneMatch(tag->tag.startsWith("rytm_"))){
-                credited=f.temper.trial(p,weapon,target);
-            }
+            f.progress.finale(p,weapon,target,distinct);
         }
     }
     void cleave(Player p,Location l,Cast cast){
         boolean ult=cast!=null;
+        var source=ult?cast.weapon:Tempering.hand(p);
         int delay=ult?32:12;
         double radius=ult?(cast.wide()?10:8):3;
         if(ult&&show(p)){
@@ -246,11 +271,12 @@ final class Ascension implements Listener {
                 Forge.hud(p,"Rozżarzone cięcia • 5 s");
             }
             for(var m:around(p,l,radius,ult?12:4)){
-                if(ult)cast.hit(p,m,56);else fx.strike(p,m,6);
+                if(ult)cast.hit(p,m,56);else fx.secondary(p,source,m,6);
             }
         });
     }
     void fissure(Player p,Location eye,Vector dir){
+        var source=Tempering.hand(p);
 
         Set<UUID> hit=new HashSet<>();
         for(int i=1;i<=8;i++){
@@ -265,7 +291,7 @@ final class Ascension implements Listener {
                     Motion.chips(base.clone().subtract(0,.1,0),4);
                     Motion.sparks(base,dir,4,true);
                 }
-                for(var m:around(p,base,2,5))if(hit.add(m.getUniqueId()))fx.strike(p,m,5);
+                for(var m:around(p,base,2,5))if(hit.add(m.getUniqueId()))fx.secondary(p,source,m,5);
             });
         }
     }
@@ -273,7 +299,8 @@ final class Ascension implements Listener {
         if(c.marks.size()>=8&&!c.marks.containsKey(m))c.marks.remove(c.marks.keySet().iterator().next());
         c.marks.put(m,f.tick+160);
     }
-    void arrow(Player p,LivingEntity m,boolean big,int tier){
+    void arrow(Player p,LivingEntity m,boolean big,Tempering.Weapon fired){
+        int tier=fired.level();
         if(tier>=5)gain(p,14);
         Charge c=states.computeIfAbsent(p,k->new Charge());
         if(tier>=4)c.spreading.add(m);else c.spreading.remove(m);
@@ -288,8 +315,8 @@ final class Ascension implements Listener {
                 if(!valid(p,target)||!p.hasLineOfSight(target))continue;
                 Location l=target.getEyeLocation();
                 if(show(p))fx.arc(source,l);
-                if(damaged.add(target))fx.strike(p,target,7);
-                for(var other:around(p,l,3,4))if(!volley.contains(other)&&damaged.add(other))fx.strike(p,other,5);
+                if(damaged.add(target))fx.secondary(p,fired,target,7);
+                for(var other:around(p,l,3,4))if(!volley.contains(other)&&damaged.add(other))fx.secondary(p,fired,other,5);
             }
         });
     }
@@ -347,6 +374,7 @@ final class Ascension implements Listener {
         });
     }
     void souls(Player p,Location l){
+        var source=Tempering.hand(p);
         Charge c=states.get(p);
         if(c==null||c.souls==0)return;
         var victims=around(p,l,7,5).stream().filter(p::hasLineOfSight).toList();
@@ -362,7 +390,7 @@ final class Ascension implements Listener {
                     double u=k/12.;
                     Location pos=start.clone().add(target.getEyeLocation().subtract(start).toVector().multiply(u)).add(0,2*Math.sin(Math.PI*u),0);
                     if(show(p))Fx.dot(pos,0,0,0,Eclipse.MIST);
-                    if(k==12)fx.strike(p,target,11);
+                    if(k==12)fx.secondary(p,source,target,11);
                 });
             });
         }

@@ -31,6 +31,9 @@ public enum Relic {
     NOZYCE(Material.SHEARS,"Nożyce Ogrodnika","Przytnij płaszczyznę liści","3 × 3 • 3 s"),
     WEDKA(Material.FISHING_ROD,"Wędka Echa","Kucnij przy udanym połowie","3 rzuty w promieniu 2 m • szybsze branie");
 
+    public static final int WEAPON_PRICE=WeaponRank.PURCHASE;
+    WeaponRank.Style style(){return WeaponRank.Style.valueOf(name());}
+    ItemStack issue(Player player){return WeaponJournal.issue(make(),player.getName());}
     final Material type;
     final String name, first, second;
     static NamespacedKey key(String s){ return new NamespacedKey("lainareforge",s); }
@@ -47,7 +50,7 @@ public enum Relic {
         if(id!=null)for(var v:values()) if(v.type==i.getType() && v.name().equals(id))return v;
         return null;
     }
-    public static ItemStack fresh(ItemStack stack){
+    public static ItemStack fresh(ItemStack stack,Player buyer){
         if(read(stack)==null)return stack;
         var copy=stack.clone();
         copy.editMeta(m-> {
@@ -55,10 +58,9 @@ public enum Relic {
             m.getPersistentDataContainer().set(key("serial"),PersistentDataType.STRING,id);
             if(read(stack)==OSTRZE){
                 m.getPersistentDataContainer().set(key("resonance_sword"),PersistentDataType.STRING,id);
-                m.setItemModel(model("ostrze_rezonansu"));
             }
         });
-        return copy;
+        return WeaponJournal.issue(copy,buyer.getName());
     }
     static void upgradeInventory(Player p){
         var inv=p.getInventory();
@@ -102,7 +104,7 @@ public enum Relic {
         }
         if(type==null)return;
         type.refresh(stack);
-        if(Tempering.weapon(type))Tempering.describe(stack,WeaponRank.LEGACY);
+        if(Tempering.weapon(type))Tempering.describe(stack,WeaponRank.legacy(type.style()));
         inv.setItem(slot,stack);
     }
 
@@ -226,7 +228,7 @@ public enum Relic {
             }
         });
         refresh(item);
-        if(progression&&Tempering.weapon(this))Tempering.describe(item,WeaponRank.NEW);
+        if(progression&&Tempering.weapon(this))Tempering.describe(item,WeaponRank.start(style()));
         return item;
     }
     static boolean full(Player p){

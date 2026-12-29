@@ -115,7 +115,7 @@ final class Rift implements Listener {
                     int charge=w.stored;w.stored=0;
                     if(!forge.quiet.contains(p.getUniqueId()))forge.eclipse.arc(w.center,aim.target.getEyeLocation());
                     if(forge.eclipse.strike(p,aim.target,6+charge*3))
-                        forge.temper.hit(p,w.weapon,aim.target,WeaponRank.Task.HIT);
+                        forge.progress.hit(p,w.weapon,aim.target,WeaponRank.Move.RETURN);
                     Forge.hud(p,"Wyładowanie rdzenia • "+charge);
                 }else Forge.hud(p,"Wyceluj w widocznego przeciwnika");
                 return;
@@ -131,13 +131,13 @@ final class Rift implements Listener {
             if(Tempering.level(p)==1)Motion.streak(p.getEyeLocation().add(p.getEyeLocation().getDirection()),hit.end,Motion.VIOLET,3);
             else forge.eclipse.beam(p,hit.end);
             var held=Tempering.hand(p);
-            if(held!=null&&held.mastery()>=25)Motion.streak(p.getEyeLocation(),hit.end,Motion.HONEY,4);
+            if(held!=null&&held.mastery()>=25)held.trail(p.getEyeLocation(),hit.end,4);
         }
         p.getWorld().playSound(p.getLocation(),Sound.BLOCK_AMETHYST_BLOCK_CHIME,.38f,1.63f);
         var weapon=Tempering.hand(p);
         if(weapon!=null)forge.artifacts.ray(p,weapon);
         if(weapon!=null&&hit.target!=null&&forge.eclipse.strike(p,hit.target,10)){
-            forge.temper.hit(p,weapon,hit.target,WeaponRank.Task.HIT);
+            forge.progress.hit(p,weapon,hit.target,WeaponRank.Move.BASIC);
             if(weapon.level()>=5)forge.ascension.gain(p,8);
         }
         if(Tempering.level(p)>=4)forge.ascension.souls(p,hit.end);
@@ -177,11 +177,13 @@ final class Rift implements Listener {
                 forge.artifacts.detonate(p,w.weapon,at,w.stored);
                 if(!victims.isEmpty())power*=forge.artifacts.offer(p,w.weapon);
                 boolean connected=false;
+                int missionHits=0;
+                var impact=WeaponRank.Move.implosion(age,1);
                 for(var m:victims)if(forge.eclipse.strike(p,m,power)){
-                    if(!connected||w.weapon.level()==4||w.weapon.level()==6)forge.temper.hit(p,w.weapon,m,
-                        w.weapon.level()==3&&age>=42?WeaponRank.Task.TECHNIQUE:WeaponRank.Task.COMBO);
+                    if(forge.progress.mark(p,w.weapon,m,impact))missionHits++;
                     connected=true;
                 }
+                if(missionHits>0)forge.progress.perform(p,w.weapon,WeaponRank.Move.implosion(age,missionHits));
                 if(connected)forge.artifacts.echo(p,w.weapon,at,victims,power);
                 if(connected&&w.weapon.level()>=5)forge.ascension.gain(p,16);
                 forge.eclipse.collapse(p,at,w.linked);
@@ -211,7 +213,7 @@ final class Rift implements Listener {
                             ||other.getLocation().distanceSquared(mob.getLocation())>1.44)continue;
                         for(var m:List.of(mob,other)){
                             w.collided.add(m.getUniqueId());
-                            if(forge.eclipse.strike(p,m,4))forge.temper.hit(p,w.weapon,m,WeaponRank.Task.HIT);
+                            forge.eclipse.secondary(p,w.weapon,m,4);
                         }
                         if(!forge.quiet.contains(p.getUniqueId()))Fx.ring(at,.8,12,Eclipse.MIST);
                         break;

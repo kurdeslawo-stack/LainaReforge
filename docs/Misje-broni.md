@@ -1,29 +1,82 @@
-# Misje broni Rezonansu
+# Szlaki mistrzostwa • broń Rezonansu
 
-Wersja testowa wymaga włączonego trybu `local-pilot` i uprawnienia `lainareforge.admin`.
-U kowala (`/reforge sklep`) każda z trzech broni kosztuje 512 odłamków. Każdy egzemplarz ma własny postęp. Poprzednie bronie zaczynają na V i zachowują zaklęcia.
+Pilotaż wymaga `local-pilot` i uprawnienia `lainareforge.admin`. [Animacja modeli trzech broni](proby-kowala.gif) przedstawia aktualne próby. Nagrania walki w Minecrafcie pokazują wcześniejszą wersję.
 
-Trzymaj broń w głównej ręce i wpisz `/rezonans misje`. Po wykonaniu zadania otwórz to samo menu przez `/rezonans ulepsz` i kliknij kowadło. Widma treningowe nie dają postępu.
+**Pierwsze kroki.** Kup broń u kowala przez `/reforge sklep` za 384 odłamki. Trzymaj ją w głównej ręce i otwórz `/rezonans misje`. Po zaliczeniu celu kliknij kowadło w tej samej kuźni. Zakup i pięć awansów kosztują **1280 odłamków**. Z dwiema runami i Sercem Odlewnika koszt wynosi 2048. Ceny i progi służą do testów.
 
-| Awans | Zadanie | Odłamki | Co zyskujesz |
-|---|---|---:|---|
-| I → II | Pokonaj 25 potworów tą bronią | 32 | Zaćmienie, burza kuszy lub wir kostura |
-| II → III | 30 razy traf trzecim ciosem, trzecim strzałem lub implozją | 64 | Fala ognia, pieczęcie lub zapora grawitacyjna |
-| III → IV | 10 razy traf falą przynajmniej 3 wrogów, strzałą z co najmniej 8 bloków lub pełną implozją po 2,1 s | 128 | Echo cięcia, przenoszenie pieczęci lub dusze |
-| IV → V | Pokonaj 3 bossów. Traf każdego w ciągu ostatnich 30 sekund walki | 256 | Po naładowaniu do 100% użyj Shift + F |
-| V → VI | Rozpocznij próbę u kowala. Traf trzy różne potwory trzema finałami Shift + F | 512 | Nowy wygląd i trwała specjalizacja |
+[Klątwy, duety i muzeum](Pieczecie.md) • Niestabilność pozwala użyć finału już przy 80% energii. Dalsze wartości czasu ładowania dotyczą broni bez tej klątwy.
 
-Na VI wybierasz Łowcę (+25% obrażeń umiejętności końcowej przeciw bossom) lub Żniwiarza (+15% przeciw zwykłym potworom i większy obszar lub dodatkowy cel). Wybór jest trwały dla danego egzemplarza.
+## Trzy ścieżki
 
-Do testów administrator może użyć `/rezonans bronie` (I), `/rezonans pokazowe` (V) i `/rezonans odlamki` (64 sztuki). Koszty są robocze.
+| Awans | Pożeracz Słońc | Serce Burzy | Berło Osobliwości | Odłamki |
+|---|---|---|---|---:|
+| I → II | Pokonaj 25 potworów pełnymi cięciami | Pokonaj 20 potworów z min. 8 bloków | Pokonaj 20 potworów impulsem LPM | 32 |
+| II → III | 20 zaćmień trzecim ciosem | 15 trafień trzecim bełtem | 15 skutecznych implozji | 64 |
+| III → IV | 8 razy traf min. 3 wrogów jedną falą | Najpierw 5 trafień z min. 12 bloków, potem 3 trafienia po odbiciu od ściany | 8 razy traf min. 3 wrogów pełną implozją po 2,1 s | 128 |
+| IV → V | Oznacz bossa trzecim ciosem | Oznacz bossa strzałem z min. 12 bloków lub rykoszetem | Oznacz bossa pełną implozją, wystarczy jeden cel | 256 |
+| V → VI | Próba ostrza | Próba celności | Próba grawitacji | 416 |
 
-## Rozwój i mistrzostwo
+Na IV poziomie pokonaj **trzech bossów**. Za każdym razem technika musi trafić w ostatnich 30 sekundach walki. Zwykłe trafienia nie przedłużają oznaczenia. Każdy uprawniony uczestnik może dostać zaliczenie. Przy zwykłych potworach wymagane jest zabójstwo przypisane graczowi i trafienie w ostatnich 5 sekundach. Pozostań przy życiu w tym samym świecie, w promieniu 80 bloków, z bronią w plecaku lub na pasku. Obowiązuje ostatni zarejestrowany egzemplarz danego gracza na tym celu.
 
-Kolejne stopnie to Uśpiona, Rozbudzona, Nasycona, Niestabilna, Legendarna i Boska. Od III poziomu można włączyć jedną runę, od IV dwie. Stare aktywne runy zostają. Postęp poprzednich zadań jest przeliczany przy odczycie. Na V poziomie otwórz `/rezonans misje` i kliknij zegar. Próba trwa 180 sekund. Po upływie czasu ponownie kliknij zegar, aby kontynuować od zaliczonego etapu.
+Widma treningowe, NPC i gracze nie dają postępu. Jedna fala, salwa lub implozja może wykonać tylko jeden krok misji. Każdy faktycznie pokonany potwór liczy się osobno do mistrzostwa. Dystans kuszy jest liczony od miejsca oddania strzału. Przy rykoszecie strzel w pionową ścianę pod kątem.
 
-Na VI poziomie pokonany potwór daje 1 PD, boss 10 PD. Jedno mistrzostwo kosztuje 10 PD. Limit wynosi 1000 PD. Postęp dotyczy egzemplarza. Na 10 zmienia się kolor nazwy, na 25 smuga, na 50 animacja dobycia, na 75 efekt pokonania wroga. Na 100 odblokujesz nowy model i `/rezonans nazwa <tekst>`. Mistrzostwo nie zwiększa obrażeń.
+## Próby kowala
 
-Do lokalnych testów użyj `/rezonans mistrzowie` (sześć broni VI o mistrzostwie 100), `/rezonans energia` (dodaje 100 energii poza blokadą po finale) i `/rezonans mistrzostwo` (menu). Przy 100% energii trzymana broń V lub VI zmienia model. Finał przywraca zwykłą postać.
+Na V kliknij zegar w kuźni. Masz 180 sekund przy 20 TPS. Każdy etap wymaga odrębnego skutecznego ataku. Po upływie czasu lub wylogowaniu kliknij zegar ponownie. Zaliczone etapy zostają na broni. Ponowne kliknięcie aktywnego zegara nie wydłuży próby.
+
+| Próba | 1 | 2 | 3 |
+|---|---|---|---|
+| Ostrza | Wywołaj zaćmienie | Traf falą 3 cele albo przebij 2 przez Shift + PPM | Traf finałem Śmierć Słońca |
+| Celności | Traf z min. 12 bloków | Traf rykoszetem | Traf salwą Gniew Niebios |
+| Grawitacji | Traf implozją | Traf pełnym wirem 3 cele albo odeślij przechwycony pocisk przez Shift + LPM | Traf finałem Koniec Rzeczywistości |
+
+Przy 100% energii trzymana broń V lub VI zmienia model. Użyj **Shift + F**, aby uruchomić finał. Na VI kliknij model specjalizacji, a potem kowadło. Zamknięcie okna przed potwierdzeniem anuluje wybór.
+
+- **Łowca** zyskuje +25% do finału przeciw bossom i +10% przeciw elitom. Limity obrażeń nadal obowiązują.
+- **Żniwiarz** zyskuje +15% do finału przeciw zwykłym potworom oraz większy obszar lub dodatkowy cel salwy.
+- Przed mistrzostwem 10 (0–99 PD) możesz raz bezpłatnie zmienić specjalizację w kuźni. Drugi wybór lub uzyskanie 100 PD zamyka tę możliwość. Zmiana zachowuje runy, PD, historię i dzienne wyzwania. Handel nie resetuje decyzji.
+
+## Mistrzostwo i wyzwania
+
+Na VI każde 10 PD daje poziom, maksymalnie 1000 PD. Bez wyzwań oznacza to 1000 zwykłych potworów lub 67 zwykłych bossów. Kategorie się nie sumują. Przy kilku tagach obowiązuje najwyższa kategoria.
+
+| Przeciwnik | Rozpoznawanie | PD |
+|---|---|---:|
+| Zwykły | Pozostali wrogowie | 1 |
+| Elita | `rezonans_elita` lub co najmniej 200 maks. HP | 3 |
+| Boss | `rezonans_boss` lub rozpoznany boss gry | 15 |
+| Boss rajdu | `rezonans_rajd`, w tym Odlewnik | 25 |
+| Boss wydarzenia | `rezonans_wydarzenie` | 40 |
+
+**Wyzwania dzienne** działają automatycznie od VI. Sprawdź `/rezonans wyzwania`. Każdą kartę można ukończyć raz dziennie na egzemplarz. Jeden atak może spełnić kilka różnych warunków. O północy czasu warszawskiego odnawiają się tylko karty, również po restarcie. Do dziennego limitu 50 PD wliczają się tylko premie. Zwykła walka cały czas daje PD do poziomu 100.
+
+| Broń | +10 PD | +15 PD | +25 PD |
+|---|---|---|---|
+| Miecz | 10 zaćmień | 3 fale w min. 3 wrogów | 2 przebicia min. 2 wrogów |
+| Kusza | 6 trafień trzecim bełtem | 6 trafień z 12+ bloków | 2 celne rykoszety |
+| Kostur | 6 implozji | 3 pełne implozje w min. 3 wrogów | 1 trafienie odesłanym pociskiem |
+
+**Nagrody są kosmetyczne.** W kuźni gwiazda pokazuje listę odblokowań. `/rezonans efekty` wycisza dodatkowe animacje.
+
+| Poziomy | Nagrody w kolejności |
+|---|---|
+| 5, 10, 15, 20 | Iskry przy dobyciu, kolor nazwy, dźwięk dobycia, iskry przy trafieniu |
+| 25, 30, 40 | Złota smuga, pieczęć w opisie, srebrna lub fioletowa smuga specjalizacji |
+| 50, 60, 70 | Animacja dobycia i `/rezonans nazwa <tekst>`, akord finału, podwójna smuga |
+| 75, 80, 90, 100 | Znak pokonania, aura spoczynku, korona przy pełnej energii, model mistrza i tytuł na broni |
+
+## Historia i przenoszenie postępów
+
+`/rezonans historia` otwiera tę samą kuźnię. Książka zawiera datę, pierwszego właściciela, skrócony numer, zwycięstwa, bossów, liczbę celnych finałów, rekord różnych celów w jednym finale i faktyczne PD z wyzwań. Statystyki walki rosną także po osiągnięciu 100. Dane są przypisane do egzemplarza.
+
+Przed testem migracji wykonaj kopię świata i danych graczy. Format v3 przelicza postęp v1 i v2 proporcjonalnie. Ukończone misje pozostają gotowe do wykupu, częściowe nie kończą się automatycznie. Stare próby 1/3 i 2/3 wznawiają się od kolejnego etapu. Egzemplarze sprzed systemu rang zaczynają na V. Dotychczasowe PD, specjalizacja, zaklęcia i runy zostają. Nie odtwarzamy wcześniejszych statystyk, dat i właścicieli, jeśli brak ich w zapisie. Migracja zapisuje nowy format przy aktualizacji przedmiotu. Starsza wersja pluginu nie obsługuje zapisu v3.
+
+## Pomiar tempa w pilotażu
+
+1. Wydaj broń przez `/rezonans bronie` (I), `/rezonans pokazowe` (V), `/rezonans ewolucje` (VI) lub `/rezonans mistrzowie` (VI, 100). Do prób płatności służy `/rezonans odlamki` (64), do prób finału `/rezonans energia`.
+2. Chwyć wybrany egzemplarz i wpisz `/rezonans pomiar start`. Podgląd uzyskasz przez `/rezonans pomiar`. `/rezonans pomiar stop` pokaże raport i wyłączy licznik. Nowy start zastępuje poprzedni pomiar. Wynik jest prywatny i znika po wylogowaniu.
+3. Porównaj po 15 minut zwykłej eksploracji, skupisk mobów i walk z bossami na identycznych statystykach. Czas obejmuje przerwy. Po 60 s raport pokazuje PD/h z walki osobno od premii. Użyj egzemplarza VI z zapasem do limitu. Raport liczy tylko rzeczywiście przyznane PD.
+4. Sprawdź osobno celność rykoszetów i dostępność grup dla kostura. Różnica median tempa powyżej 20% jest sygnałem do powtórzenia testu przy podobnej liczbie wrogów. Nie ma jeszcze wyników z graczami dla tej wersji.
 
 ## Efekty w walce
 
@@ -91,12 +144,12 @@ Energia jest wspólna. Shift + F wydaje cały pasek. PPM pozostaje przypisany do
 ### Ograniczenia i interakcje
 
 - Na bossa przy 100% przypada maksymalnie 5% jego maksymalnego HP, do 44 obrażeń przed pancerzem z całego finału. Limit jest dzielony między uderzenia. Łowca VI może podnieść 44 do 55. Po Przeciążeniu sufit wynosi 60, również na [Szlamie Behemocie](https://wiki.laina.pl/index.php?title=Szlam_Behemot). Przy 250 HP pułap V wynosi 12,5. W sparingu każdy finał ma osobny limit 10 na rywala.
-- Oznacz bossa tagiem `rezonans_boss`. Plugin rozpoznaje też nośnik Hollow Kinga, bossów Bukkit, Wardena, Prastrażnika i Iluzjonera. Inne moby od 200 maks. HP mają ochronę bez premii którejkolwiek specjalizacji. Wir ich nie przesuwa, egzekucja ich pomija, zapora i wir nie kasują ich strzał. Zwykłe trafienia broni i podpalenie są poza limitem finału. Dodatkowe ataki przez mechanizm mocy zadają takim celom 70% wartości, do 18 za trafienie.
+- Oznacz bossa tagiem `rezonans_boss`. Plugin rozpoznaje też nośnik Hollow Kinga, bossów Bukkit, Wardena, Prastrażnika i Iluzjonera. Inne moby od 200 maks. HP mają ochronę i są elitami. Sam tag elity poniżej tego progu nie włącza ochrony. Wir ich nie przesuwa, egzekucja ich pomija, zapora i wir nie kasują ich strzał. Zwykłe trafienia broni i podpalenie są poza limitem finału. Dodatkowe ataki przez mechanizm mocy zadają takim celom 70% wartości, do 18 za trafienie.
 - [Świetność V](https://wiki.laina.pl/index.php?title=Świetność) i [Berserk V](https://wiki.laina.pl/index.php?title=Berserk) są rozłączne. Testowe profile wzmacniają cios wręcz do +10% lub +40%. Trzeci cios dodaje 60% wartości po redukcjach, najwyżej 9 HP. Serce kopiuje do 6 na uderzenie. Dług Śmierci nie mnoży obrażeń mocy. [Atak](https://wiki.laina.pl/index.php?title=Atak) do +7 oraz [Insygnium](https://wiki.laina.pl/index.php?title=Insygnium_gnoma) do +24% wymagają osobnego sprawdzenia na serwerze. Nie doliczamy ich ponownie w pluginie.
 - [Mnogostrzał](https://wiki.laina.pl/index.php?title=Mnogostrzał) może dołożyć trzy strzały. Zdarzenia tej samej kuszy w oknie 3 ticków mają wspólną aktywację. Dodatkowe pociski mogą zadać zwykłe obrażenia. Sprawdź na Lainie odstępy między strzałami i kolejność naliczania [Łucznictwa](https://wiki.laina.pl/index.php?title=Łucznictwo) do +8. Szybkie ładowanie III zostawia przewagę szybkości [Smoczej Kuszy](https://wiki.laina.pl/index.php?title=Smocza_Kusza).
 - [Moc magiczna](https://wiki.laina.pl/index.php?title=Moc_magiczna) wzmacnia bazę implozji o 2,5% na punkt, do 42. Reakcja dodaje 8 raz po skalowaniu. [Ezoteryzm](https://wiki.laina.pl/index.php?title=Ezoteryzm) wydłuża zasięg celowania wiru z 24 do 36 bloków i skraca odnowienie z 8 do 5,6 s. Promień pozostaje równy 5. Sprawdź przez `/rezonans staty 10 20`, wróć przez `/rezonans staty 0 0`. To lokalna symulacja dla wiru. Nie przenosimy przelicznika [Ostrza Prób](https://wiki.laina.pl/index.php?title=Ostrze_Prób) na wszystkie moce. [Laska Niebios](https://wiki.laina.pl/index.php?title=Laska_Niebios) zachowuje atak wokół gracza, a kostur kontroluje wybrany obszar.
 
-### Wyniki pojedynczego użycia mocy V na Paper 26.3
+### Archiwalne wyniki pojedynczego użycia mocy V na Paper 26.3 (przed v3)
 
 Bot dostał 100 energii przed każdym pomiarem. Liczby pokazują utratę HP, łącznie z wpływem odporności po trafieniu. Miecz miał testową Świetność V. Pozostałe bronie nie miały run ani Serca. Cel PvE to nieruchomy pustynny zombie bez ekwipunku.
 

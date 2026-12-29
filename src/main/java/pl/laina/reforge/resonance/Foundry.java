@@ -134,7 +134,7 @@ final class Foundry implements Listener {
         max=hp=Balance.hp(party().size());running=true;phase=round=0;flawless=true;credit.clear();oldStamp=null;
         boss=world.spawn(at(0,0,0),Husk.class,m->{
             m.setAI(false);m.setPersistent(false);m.setRemoveWhenFarAway(false);
-            m.setAdult();m.setCanPickupItems(false);m.addScoreboardTag("rezonans_boss");
+            m.setAdult();m.setCanPickupItems(false);m.addScoreboardTag("rezonans_boss");m.addScoreboardTag("rezonans_rajd");
             m.getAttribute(Attribute.MAX_HEALTH).setBaseValue(600);m.setHealth(600);
             m.getAttribute(Attribute.SCALE).setBaseValue(1.7);
             m.getAttribute(Attribute.ARMOR).setBaseValue(18);
@@ -308,7 +308,7 @@ final class Foundry implements Listener {
         hp=Math.max(floor,hp-e.getFinalDamage());
         forge.debt.credit(p,before-hp);
         if(hp<=0){
-            forge.temper.victory(boss,p);
+            forge.progress.victory(boss,p);
             for(Player q:party())if(credit.contains(q.getUniqueId())){
                 Forge.mark(q,"odlewnik","Po ostatnim uderzeniu");
                 if(flawless)Forge.mark(q,"bez_echa","Bez echa");
